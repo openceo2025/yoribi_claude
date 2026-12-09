@@ -5,6 +5,7 @@
 //   ?view=walk    歩きの 1 周期を 8 コマ（上：なめらか、下：12fps のコマ打ち）
 //   ?view=hold    1/24 秒おきの 12 コマ（なめらか／12fps／8fps）。コマ打ちで姿勢が保持されることを見る
 //   共通：fps=smooth|12|8、mat=flat|shadow|torn、debug=1、t=<ms>&freeze=1、seed=<n>、ui=0、bench=<フレーム数>
+//   advance=1 … t まで時計を 1/60 秒ずつ進めて描く（seek との一致を確かめる）
 //
 // stage は React を知らない。ここでは canvas を用意して、素の API を呼ぶだけ。
 
@@ -16,6 +17,7 @@ import {
   Node,
   parseStageQuery,
   PhotoItem,
+  quantize,
   Plane,
   roundRect,
   outline,
@@ -209,7 +211,7 @@ function buildSheet(
   const p = stage.scene.add(new Plane('figures', { depth: 0.5 }));
   p.add(new Label(title, 32)).set({ x: 24, y: 150 });
   const colW = 1080 / cols;
-  const scale = Math.min(0.95, colW / 135);
+  const scale = Math.min(0.9, colW / 160);
   const top = 220;
   const rowH = (1800 - top) / rows.length;
   rows.forEach((r, ri) => {
@@ -223,8 +225,11 @@ function buildSheet(
       rig.timeOffset = c * step;
       rig.frameRate = r.fps;
       p.add(rig);
-      const t = Math.round(c * step);
-      p.add(new Label(`${t}`, 20)).set({ x: colW * c + 8, y: y + 20 });
+      const t = c * step;
+      // コマ打ちの段は、実際に使われた（切り下げ後の）時刻も書く
+      const shown =
+        r.fps === null ? `${Math.round(t)}` : `${Math.round(t)}→${Math.round(quantize(t, r.fps))}`;
+      p.add(new Label(shown, 18)).set({ x: colW * c + 4, y: y + 20 });
     }
   });
 }
@@ -317,27 +322,53 @@ export default function RigLab() {
 
     const bench = Number(query.params.get('bench') ?? 0);
     if (bench > 0) {
-      // 1 フレームの update + 描画の時間を測る（時計を 1/60 秒ずつ進める）
-      const times: number[] = [];
-      for (let i = 0; i < bench + 10; i++) {
+      // 1 フレームの update + 描画の時間を測る（時計を 1/60 秒ずつ進める）。
+      // submit … stage.render() の中の時間（Canvas への命令を積むまで）
+      // frame  … それに 1 画素の読み戻しを足した時間（ラスタ化の完了まで待つので、実際の 1 フレームの重さに近い）
+      const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+      const submit: number[] = [];
+      const frame: number[] = [];
+      for (let i = 0; i < bench + 20; i++) {
+        const t0 = performance.now();
         stage.renderAt(i * (1000 / 60));
-        if (i >= 10) times.push(stage.stats.renderMs);
+        ctx.getImageData(0, 0, 1, 1);
+        const t1 = performance.now();
+        if (i >= 20) {
+          submit.push(stage.stats.renderMs);
+          frame.push(t1 - t0);
+        }
       }
-      times.sort((a, b) => a - b);
-      const mean = times.reduce((a, b) => a + b, 0) / times.length;
-      const pct = (p: number) =>
-        times[Math.min(times.length - 1, Math.floor(times.length * p))] ?? 0;
+      const summary = (xs: number[]) => {
+        const v = [...xs].sort((a, b) => a - b);
+        const pct = (p: number) =>
+          +(v[Math.min(v.length - 1, Math.floor(v.length * p))] ?? 0).toFixed(2);
+        return {
+          mean: +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2),
+          p50: pct(0.5),
+          p95: pct(0.95),
+          max: pct(1),
+        };
+      };
       (window as unknown as { __captureReport: unknown }).__captureReport = {
-        frames: times.length,
+        frames: frame.length,
         canvas: `${canvas.width}x${canvas.height}`,
-        meanMs: +mean.toFixed(3),
-        p50Ms: +pct(0.5).toFixed(3),
-        p95Ms: +pct(0.95).toFixed(3),
-        maxMs: +pct(1).toFixed(3),
+        submitMs: summary(submit),
+        frameMs: summary(frame),
       };
     }
 
-    stage.run({ t: query.t ?? 0, freeze: query.freeze });
+    if (query.params.get('advance') === '1' && query.t) {
+      // 再現性の確認用：0 から 1/60 秒ずつ advance して描き続け、t に着いたところで止める
+      // （seek で直接 t を描いた絵と画素が一致するはず）
+      const n = Math.ceil(query.t / (1000 / 60));
+      for (let i = 0; i < n; i++) {
+        stage.clock.advance(query.t / n);
+        stage.render();
+      }
+      if (!query.freeze) stage.start();
+    } else {
+      stage.run({ t: query.t ?? 0, freeze: query.freeze });
+    }
     document.documentElement.dataset['ready'] = '1';
     return () => {
       abort.abort();

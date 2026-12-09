@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addPose,
+  blink,
   blendPoses,
   boneOf,
   createSampleFigure,
@@ -168,5 +169,40 @@ describe('Rig', () => {
     a.s.update(3000);
     expect(a.r.part('eyeL').world).toEqual(b.r.part('eyeL').world);
     expect(a.r.part('head').world).toEqual(b.r.part('head').world);
+  });
+});
+
+describe('待機動作とコマ打ち', () => {
+  it('blink の swap は、まばたきの間だけ部品を差し替える', () => {
+    const idle = blink({ swap: { eyeL: 'eyeLClosed' }, interval: 1000, duration: 200 });
+    let seen = 0;
+    for (let t = 0; t < 1000; t += 10) {
+      const p = idle(t, 42);
+      if (p.show) {
+        expect(p.show).toEqual({ eyeL: false, eyeLClosed: true });
+        seen++;
+      }
+    }
+    expect(seen).toBeGreaterThan(10);
+    expect(seen).toBeLessThan(25);
+  });
+
+  it('コマ打ちのリグは、次の刻みまで同じ姿勢を保ち、boil は同じコマで同じ揺れ', () => {
+    const scene = new Scene();
+    const rig = scene.add(new Plane('p')).add(createSampleFigure({ seed: 3 }));
+    rig.frameRate = 12;
+    rig.boil = { angle: 2, offset: 2 };
+    rig.play(samplePoses.walk, { at: 0 });
+    scene.update(1000);
+    const a = rig.part('legF').world;
+    scene.update(1080);
+    expect(rig.part('legF').world).toEqual(a);
+    scene.update(1090);
+    expect(rig.part('legF').world).not.toEqual(a);
+    rig.frameRate = null;
+    scene.update(1000);
+    const smooth1 = rig.part('legF').world;
+    scene.update(1010);
+    expect(rig.part('legF').world).not.toEqual(smooth1);
   });
 });
