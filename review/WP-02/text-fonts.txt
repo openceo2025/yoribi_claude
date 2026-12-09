@@ -1,0 +1,15 @@
+# /lab/text の文字の読み込み（npm run capture が window.__captureReport を出力したもの）
+# document.fonts の中で status が loaded の面の数と、その family。TextBlock の ready（描ける）と failed（読めず描かない）の数。
+
+読み込み済みの面: 28 面（Zen Maru Gothic 500 の文字の範囲ごとのファイル。先頭 5 つ: Zen Maru Gothic 500 / Zen Maru Gothic 500 / Zen Maru Gothic 500 / Zen Maru Gothic 500 / Zen Maru Gothic 500）
+すべての TextBlock が描ける: true、読めなかったもの: 0
+代わりのフォントでは描かない（TextBlock は読み込みが済むまで描かず、読めなければ描かない）。
+
+右の段（TextBlock、幅 420、大きさ 40）の行:
+  1: 波の音で目が覚めた。
+  2: ここがどこか、まだ誰
+  3: も知らない。気がつく
+  4: と、手の中に何かを
+  5: 持っていた。「浜の漂
+  6: 着物」を探す。
+行頭に句読点・閉じ括弧・小さい仮名がない。4 行目は「持」を次の行へ送って「っ」が行頭に来るのを避けている（左の禁則なしの比較では「っていた。」が行頭）。

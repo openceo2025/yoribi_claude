@@ -181,6 +181,7 @@ function persistentPlanes(pager: Pager) {
 const MID = ['#b9b19f', '#aeb3a0', '#b7a99c'];
 const GROUND = ['#cbbfa6', '#c4c1a8', '#c9b7a3'];
 const FRONT = ['#8f907e', '#87907f', '#958a7c'];
+const FRONT_GROUND = ['#bdb095', '#b5b298', '#bca892'];
 
 function band(pageIndex: number, title: string, body: string, seed: number): Group {
   const g = new Group('band');
@@ -220,12 +221,12 @@ function buildPage(
   mid
     .add(
       new Shape(
-        cutPaper(roundRect(1300, 960, 0), { seed: seed + i * 11, jitter: 5 }),
+        cutPaper(roundRect(1300, 560, 0), { seed: seed + i * 11, jitter: 5 }),
         flat({ fill: GROUND[v] as string }),
         'ground',
       ),
     )
-    .set({ x: 540, y: 1880 });
+    .set({ x: 540, y: 1700 });
   for (let k = 0; k < 4; k++) {
     const x = 80 + k * 300 + r.range(-60, 60);
     const h = r.range(160, 320);
@@ -273,6 +274,16 @@ function buildPage(
 
   // 最前景：草の代わりの形（下のはみ出しまで）
   const front = new Plane(`p${i}:front`, { depth: 0.95 });
+  // 手前の地面の帯（中景の地面とは別の紙。下のはみ出しまで）
+  front
+    .add(
+      new Shape(
+        cutPaper(roundRect(1300, 420, 0), { seed: seed + i * 13, jitter: 6 }),
+        flat({ fill: FRONT_GROUND[v] as string }),
+        'front-ground',
+      ),
+    )
+    .set({ x: 540, y: 2130 });
   for (let k = 0; k < 7; k++) {
     const x = -40 + k * 190 + r.range(-40, 40);
     const h = r.range(180, 300);

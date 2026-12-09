@@ -225,8 +225,7 @@ export default function TextLab() {
       fonts: () => {
         const out: string[] = [];
         document.fonts.forEach((f) => {
-          if (f.status === 'loaded')
-            out.push(`${f.family} ${f.weight} ${f.unicodeRange.slice(0, 24)}…`);
+          if (f.status === 'loaded') out.push(`${f.family} ${f.weight}`);
         });
         return {
           loadedFaces: out.length,
@@ -247,6 +246,14 @@ export default function TextLab() {
     ).then(() => {
       build();
       return textReady([p]);
+    });
+    // 撮影の道具へ：読み込まれたフォントの面（同梱のものか、代わりのフォントでないか）を渡す
+    void before.then(() => {
+      const w = window as unknown as {
+        __captureReport?: unknown;
+        __text: { fonts(): unknown; lines(): string[] };
+      };
+      w.__captureReport ??= { fonts: w.__text.fonts(), kinsokuLines: w.__text.lines() };
     });
     return runLab(stage, q, { before });
   }, []);

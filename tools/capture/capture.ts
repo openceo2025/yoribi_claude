@@ -19,6 +19,8 @@
 //   （コンタクトシート <name>-contact.png も）。実時間に依存しないので、コマは落ちない。
 //   クエリに freeze=1 を足して開く。--viewport export（1080×1920、DPR 1）と組むと 9:16 の縦動画になる。
 //   見本画面の側の約束は apps/web/src/labkit.ts（runLab が __labRender を置く）。
+// - --record <秒> はブラウザの中の録画（canvas.captureStream + MediaRecorder）を試し、
+//   録れたバイト数と形式を出力する（window.__labRecord）。
 
 import type { ChildProcess } from 'node:child_process';
 import { spawnSync } from 'node:child_process';
@@ -77,6 +79,7 @@ function parse() {
       frames: { type: 'string' },
       seconds: { type: 'string' },
       start: { type: 'string', default: '0' },
+      record: { type: 'string' },
     },
     strict: true,
   });
@@ -116,6 +119,7 @@ function parse() {
     frames,
     seconds,
     startMs,
+    record: values.record === undefined ? 0 : Number(values.record),
     port,
     ready: values.ready,
     throttle,
@@ -300,6 +304,20 @@ async function main() {
     const png = join(opts.out, `${opts.name}.png`);
     await page.screenshot({ path: png });
     console.log(`png   ${show(png)}`);
+
+    if (opts.record > 0) {
+      const rec = await page.evaluate(
+        (sec) =>
+          (
+            window as unknown as {
+              __labRecord: (s: number) => Promise<{ bytes: number; type: string }>;
+            }
+          ).__labRecord(sec),
+        opts.record,
+      );
+      console.log(`record ${opts.name}: ${JSON.stringify({ seconds: opts.record, ...rec })}`);
+      if (!(rec.bytes > 0)) problems.push('ブラウザの中の録画が空だった');
+    }
 
     if (opts.frames > 0) {
       const mp4 = join(opts.out, `${opts.name}.mp4`);

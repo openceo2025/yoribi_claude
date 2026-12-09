@@ -396,7 +396,12 @@ export default function NightLab() {
       }),
     ]);
     stage.scene.lights = lights;
-    const style = lightKind === 'smooth' ? smoothDarkness() : paperRings({ steps, seed: seed + 3 });
+    // 見本では外の暗さを少し浅くする（遠くを歩く 1 体の輪郭が分かるように）
+    const dark = 'rgba(8, 10, 26, 0.84)';
+    const style =
+      lightKind === 'smooth'
+        ? smoothDarkness({ color: dark })
+        : paperRings({ steps, seed: seed + 3, color: dark });
     top.add(new Darkness(lights, style));
 
     // 触れた所の印（画面 → 世界）
@@ -415,9 +420,14 @@ export default function NightLab() {
 
     const camera = new Camera({ world: WORLD, zoom: labNumber(q, 'zoom', 1) });
     camera.add(ground, worldPlane, top);
+    // カメラの対象：歩いている間はその 1 体。座ったら、1.2 秒かけて火の輪の真ん中へ移す
     const target = (t: number): [number, number] => {
-      const w = walk ? walkerAt(t) : { x: FIRE.x, y: FIRE.y };
-      return [w.x, w.y - 120];
+      const ring: [number, number] = [FIRE.x, FIRE.y - 120];
+      if (!walk) return ring;
+      const w = walkerAt(t);
+      const k = Math.min(1, Math.max(0, (t - ARRIVE) / 1200));
+      const u = k * k * (3 - 2 * k);
+      return [w.x + (ring[0] - w.x) * u, w.y - 120 + (ring[1] - (w.y - 120)) * u];
     };
     stage.onFrame = (t) => {
       const view = stage.visibleRect();

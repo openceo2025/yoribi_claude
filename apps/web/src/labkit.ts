@@ -95,6 +95,8 @@ export interface RunLabOptions {
  */
 export function runLab(stage: Stage, q: StageQuery, o: RunLabOptions = {}): () => void {
   let cancelled = false;
+  // 書き出し用の固定の画素数のときは、画面では縦横比を保って見せる
+  if (stage.fixedSize) stage.canvas.style.objectFit = 'contain';
   const go = async () => {
     if (o.before) await o.before;
     if (cancelled) return;
