@@ -1,0 +1,29 @@
+# WP-01 再現性の記録
+# 同じ URL を別々のブラウザ起動で 2 回撮り、デコード後の画素（RGBA）の MD5 を比べた（ffmpeg -f framemd5）。
+# 撮影：npm run capture（mobile 390x844 DPR2 → 780x1688 px）、Chromium 1217 headless。
+
+同じ URL 2 回: /lab/rig?pose=walk&mat=torn&t=2345&freeze=1&seed=7&ui=0
+  1 回目 6ac1b3891479bcf9b22abffcb183c086
+  2 回目 6ac1b3891479bcf9b22abffcb183c086
+  => 一致
+
+同じ URL 2 回: /lab/paper?view=photo&t=1500&freeze=1&seed=3&ui=0
+  1 回目 c10a6fb5db8e14b393d9ee098f156e59
+  2 回目 c10a6fb5db8e14b393d9ee098f156e59
+  => 一致
+
+同じ URL 2 回: /lab/paper?view=materials&t=0&freeze=1&seed=1&ui=0
+  1 回目 4549de12dacbd6058a4fbe0131b9e120
+  2 回目 4549de12dacbd6058a4fbe0131b9e120
+  => 一致
+
+seek と advance: /lab/rig?pose=walk&mat=torn&t=2345&freeze=1&seed=7&ui=0 と、同じ条件に advance=1（0 から 1/60 秒ずつ 141 回 advance して描き、t=2345 で止める）
+  seek    6ac1b3891479bcf9b22abffcb183c086
+  advance 6ac1b3891479bcf9b22abffcb183c086
+  => 一致
+
+対照（変えたら変わること）
+  t=2400（時刻を変える）  d6382adbf60ba0dd3f09e436efca04ed  => rig-a と 違う（正しい）
+  seed=8（seed を変える）  1a50b05f83cdd9941e42316edc3a0997  => rig-a と 違う（正しい）
+  fps=12 で t=2345 と t=2360（6 体とも時刻のずらし i×137ms を足しても同じ 12fps のコマに入る組）  acc4a3ed7f9841caa2694d4b1ea3303d / acc4a3ed7f9841caa2694d4b1ea3303d  => 一致（コマ打ちで姿勢が保持されている。正しい）
+  fps=12 で t=2440（次のコマ）  39ea245fa65309cb5736557524ccdab7  => t=2345 と 違う（正しい。次のコマへ進んだ）
