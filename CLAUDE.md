@@ -66,10 +66,10 @@
 - `npm ci` … 依存を入れる（ブラウザはダウンロードしない。Playwright 1.59.1 用の Chromium 1217 はこの PC にキャッシュ済み）
 - `npm run check` … 型検査（`tsc`）→ lint（ESLint と Prettier の確認）→ 単体テスト（Vitest）
 - `npm run format` … Prettier で整形
-- `npm run dev` … 開発サーバ（5173、`strictPort`）。別のポートは `YORIBI_PORT=5174 npm run dev`
+- `npm run dev` … 開発サーバ（5180、`strictPort`）。別のポートは `YORIBI_PORT=5181 npm run dev`
 - `npm run build` … `apps/web/dist` に出力
 - `npm run extract-beats` … `legacy/yoribi.html` から `packages/scenario/src/beats.generated.ts` を作り直す（手で編集しない）
-- `npm run capture -- --route <path> --name <name> --out review/<WP> [--viewport mobile|desktop] [--wait ms] [--video 秒] [--query "t=1200&seed=7"] [--port 5173]`
+- `npm run capture -- --route <path> --name <name> --out review/<WP> [--viewport mobile|desktop] [--wait ms] [--video 秒] [--query "t=1200&seed=7"] [--port 5180]`
   - `mobile` は 390×844・DPR 2・タッチあり、`desktop` は 1280×800。既定は `mobile`。
   - dev サーバが動いていなければ自分で起動し、終わったら止める。ポートは `--port` か `YORIBI_PORT`。そのポートで YORIBI 以外のサーバが動いていたら止まる。
   - `--video` で `<name>.mp4` と、1 秒おきのコマを並べた `<name>-contact.png` も出す。

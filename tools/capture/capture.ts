@@ -2,10 +2,10 @@
 //
 //   npm run capture -- --route /lab/x --name foo --out review/WP-xx
 //                      [--viewport mobile|desktop] [--wait ms] [--video 秒] [--query "t=1200&seed=7"]
-//                      [--port 5173]
+//                      [--port 5180]
 //
 // - dev サーバが動いていなければ自分で起動し、終わったら止める。
-//   ポートは --port か環境変数 YORIBI_PORT（既定 5173）。
+//   ポートは --port か環境変数 YORIBI_PORT（既定 5180）。
 // - --video を付けると webm を録って mp4 に変換し、コマの一覧画像（<name>-contact.png）も出す。
 // - コンソールのエラー、pageerror、読み込みの失敗、外部への通信があれば、撮影が成功していても
 //   終了コードを 1 にする。
@@ -58,7 +58,7 @@ function parse() {
       wait: { type: 'string', default: '300' },
       video: { type: 'string' },
       query: { type: 'string' },
-      port: { type: 'string', default: process.env['YORIBI_PORT'] ?? '5173' },
+      port: { type: 'string', default: process.env['YORIBI_PORT'] ?? '5180' },
     },
     strict: true,
   });
