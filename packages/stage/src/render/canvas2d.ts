@@ -64,6 +64,7 @@ export class Canvas2DRenderer {
   private readonly memos = new Map<string, unknown>();
   private layers: CanvasLike[] = [];
   private base: Mat = [1, 0, 0, 1, 0, 0];
+  private scene: Scene | null = null;
 
   constructor(ctx: CanvasRenderingContext2D) {
     this.ctx = ctx;
@@ -80,6 +81,7 @@ export class Canvas2DRenderer {
   render(scene: Scene, view: RenderView, debug?: DebugFlags): void {
     const ctx = this.ctx;
     this.base = [...view.matrix] as Mat;
+    this.scene = scene;
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
@@ -163,6 +165,8 @@ export class Canvas2DRenderer {
     const memos = this.memos;
     const width = this.width;
     const height = this.height;
+    const lights = this.scene?.lights ?? null;
+    const sceneTime = this.scene?.time ?? 0;
     let inv: Mat | null = null;
     return {
       node,
@@ -187,6 +191,11 @@ export class Canvas2DRenderer {
           scratches.set(key, c);
         }
         return c;
+      },
+      light() {
+        if (!lights) return null;
+        const [x, y] = apply(node.world, 0, 0);
+        return lights.sample(x, y, sceneTime);
       },
       memo<T>(key: string, make: () => T): T {
         if (!memos.has(key)) memos.set(key, make());

@@ -9,6 +9,7 @@ import { frameIndex, quantize, type FrameRate } from './anim.ts';
 import { apply, compose, identity, invert, multiply, type Mat, type Rect } from './math.ts';
 import { pathBounds, pathContains, type PaperPath } from './path.ts';
 import { hash } from './random.ts';
+import type { LightField } from './light.ts';
 import type { DrawState, Material } from './material.ts';
 
 let nextId = 1;
@@ -301,6 +302,8 @@ export interface UpdateOptions {
 /** 層の集まり。描く順は depth の小さい順、同じなら order の小さい順。 */
 export class Scene {
   readonly planes: Plane[] = [];
+  /** 光（夜）。置くと素材が state.light() で光の情報を読める */
+  lights: LightField | null = null;
   /** 最後に update した時刻 */
   time = 0;
 
@@ -320,11 +323,32 @@ export class Scene {
       .map((p) => p[0]);
   }
 
+  remove(plane: Plane): void {
+    const i = this.planes.indexOf(plane);
+    if (i >= 0) this.planes.splice(i, 1);
+  }
+
   /** 時刻 t（ms）での姿を決める。描く前に必ず呼ぶ。 */
   update(t: number, opts: UpdateOptions = {}): void {
     this.time = t;
+    this.lights?.invalidate();
     const root = identity();
     const seed = opts.seed ?? 0;
     this.planes.forEach((p, i) => p._update(t, root, 1, opts.frameRate ?? null, seed, i));
+  }
+}
+
+/**
+ * 足もとの y で前後を並べ替える入れ物（夜の島）。y が大きい（画面の下＝手前）ほど手前に描く。
+ * 子の data.sortOffset（数）で並べる位置をずらせる（火の上の煙を後ろに回す、など）。
+ * y が同じなら z、それも同じなら足した順。
+ */
+export class YSortGroup extends Group {
+  override sortedChildren(): Node[] {
+    const key = (n: Node) => n.y + ((n.data['sortOffset'] as number | undefined) ?? 0);
+    return this.children
+      .map((n, i) => [n, i] as const)
+      .sort((a, b) => key(a[0]) - key(b[0]) || a[0].z - b[0].z || a[1] - b[1])
+      .map((p) => p[0]);
   }
 }

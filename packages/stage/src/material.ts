@@ -12,6 +12,7 @@
 import { tornEdge } from './cut.ts';
 import type { Mat } from './math.ts';
 import type { Node } from './node.ts';
+import type { LightSample } from './light.ts';
 import type { PaperPath } from './path.ts';
 import { pathBounds } from './path.ts';
 import { rng, type Rand } from './random.ts';
@@ -54,6 +55,11 @@ export interface DrawState {
   scratch(key: string): CanvasLike;
   /** 鍵ごとに一度だけ作って取っておく（粒子のテクスチャ、ちぎった縁の形など）。 */
   memo<T>(key: string, make: () => T): T;
+  /**
+   * この Node（の原点）から見た光（scene.lights があるとき）。なければ null。
+   * 向き (dirX, dirY) は設計空間の向き。ローカルの向きは worldVectorToLocal で直す。
+   */
+  light(): LightSample | null;
 }
 
 export interface Material {

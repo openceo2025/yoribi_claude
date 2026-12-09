@@ -30,6 +30,11 @@ export interface StageOptions {
   debug?: DebugFlags;
   /** canvas の大きさの変化に自動で追従する。既定 true */
   autoResize?: boolean;
+  /**
+   * 画面の大きさに関係なく、この画素数で描く（書き出し用。1080×1920 なら安全域ちょうど）。
+   * DPR は 1 として扱い、canvas の CSS の大きさは見た目だけに使う。
+   */
+  fixedSize?: { width: number; height: number } | null;
 }
 
 export interface FrameStats {
@@ -48,6 +53,7 @@ export class Stage {
   maxPixelRatio: number;
   paper: string;
   background: string;
+  fixedSize: { width: number; height: number } | null;
   debug: DebugFlags | undefined;
   viewport: Viewport;
   pixelRatio = 1;
@@ -69,6 +75,7 @@ export class Stage {
     this.paper = o.paper ?? '#e8e4dc';
     this.background = o.background ?? this.paper;
     this.debug = o.debug;
+    this.fixedSize = o.fixedSize ?? null;
     const ctx = this.canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D が使えない');
     this.renderer = new Canvas2DRenderer(ctx);
@@ -85,6 +92,14 @@ export class Stage {
 
   /** canvas の CSS の大きさを測り直し、画素の大きさを合わせる。 */
   resize(): void {
+    if (this.fixedSize) {
+      const { width, height } = this.fixedSize;
+      this.pixelRatio = 1;
+      if (this.canvas.width !== width) this.canvas.width = width;
+      if (this.canvas.height !== height) this.canvas.height = height;
+      this.viewport = computeViewport(width, height);
+      return;
+    }
     const rect = this.canvas.getBoundingClientRect();
     const dpr = Math.min(this.maxPixelRatio, globalThis.devicePixelRatio || 1);
     this.pixelRatio = dpr;
@@ -167,6 +182,13 @@ export class Stage {
 
   /** 画面の点（canvas 内の CSS 画素）→ 設計空間 */
   toDesign(cssX: number, cssY: number): [number, number] {
+    if (this.fixedSize) {
+      // CSS の大きさと描く画素数が違う：画素へ直してから
+      const r = this.canvas.getBoundingClientRect();
+      const kx = r.width > 0 ? this.fixedSize.width / r.width : 1;
+      const ky = r.height > 0 ? this.fixedSize.height / r.height : 1;
+      return screenToDesign(this.viewport, cssX * kx, cssY * ky);
+    }
     return screenToDesign(this.viewport, cssX, cssY);
   }
 

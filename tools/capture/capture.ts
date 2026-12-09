@@ -3,6 +3,7 @@
 //   npm run capture -- --route /lab/x --name foo --out review/WP-xx
 //                      [--viewport mobile|desktop] [--wait ms] [--video 秒] [--query "t=1200&seed=7"]
 //                      [--port 5180] [--ready] [--cpu-throttle 4]
+//                      [--frames 30 --seconds 6 [--start ms]]
 //
 // - dev サーバが動いていなければ自分で起動し、終わったら止める。
 //   ポートは --port か環境変数 YORIBI_PORT（既定 5180）。
@@ -13,18 +14,20 @@
 // - --cpu-throttle で CPU を N 倍遅くする（Chrome DevTools Protocol の Emulation.setCPUThrottlingRate）。
 // - ページが window.__captureReport に値を置いていれば、その JSON を出力する（計測値の受け渡し）。
 // - ブラウザはキャッシュ済みのもの（Playwright 1.59.1 用）だけを使う。ダウンロードはしない。
+// - --frames <fps> --seconds <秒> は決定的な書き出し：ページの window.__labRender(t) を
+//   start（既定 0）から 1/fps 秒ずつ呼び、1 コマずつ撮って ffmpeg で <name>.mp4 にする
+//   （コンタクトシート <name>-contact.png も）。実時間に依存しないので、コマは落ちない。
+//   クエリに freeze=1 を足して開く。--viewport export（1080×1920、DPR 1）と組むと 9:16 の縦動画になる。
+//   見本画面の側の約束は apps/web/src/labkit.ts（runLab が __labRender を置く）。
 
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium, type BrowserContextOptions } from 'playwright';
-
-const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const VITE_BIN = join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
-const WEB_DIR = join(ROOT, 'apps', 'web');
+import { ensureServer, ROOT, stopServer } from './server.ts';
 
 /** 出力にはリポジトリからの相対パスを出す（ログに PC 固有のパスを残さない）。 */
 const show = (p: string) => relative(ROOT, p).split('\\').join('/');
@@ -38,6 +41,13 @@ const VIEWPORTS = {
   },
   desktop: {
     viewport: { width: 1280, height: 800 },
+    deviceScaleFactor: 1,
+    isMobile: false,
+    hasTouch: false,
+  },
+  /** 書き出し用：安全域ちょうど（9:16）。1 CSS 画素 = 1 画素 */
+  export: {
+    viewport: { width: 1080, height: 1920 },
     deviceScaleFactor: 1,
     isMobile: false,
     hasTouch: false,
@@ -64,13 +74,23 @@ function parse() {
       port: { type: 'string', default: process.env['YORIBI_PORT'] ?? '5180' },
       ready: { type: 'boolean', default: false },
       'cpu-throttle': { type: 'string' },
+      frames: { type: 'string' },
+      seconds: { type: 'string' },
+      start: { type: 'string', default: '0' },
     },
     strict: true,
   });
 
   if (!values.name) fail('--name が要る');
   if (!values.out) fail('--out が要る');
-  if (!(values.viewport in VIEWPORTS)) fail(`--viewport は mobile か desktop: ${values.viewport}`);
+  if (!(values.viewport in VIEWPORTS))
+    fail(`--viewport は mobile か desktop か export: ${values.viewport}`);
+  const frames = values.frames === undefined ? 0 : Number(values.frames);
+  const seconds = values.seconds === undefined ? 0 : Number(values.seconds);
+  const startMs = Number(values.start);
+  if (!Number.isFinite(frames) || frames < 0) fail(`--frames が不正: ${values.frames}`);
+  if (frames > 0 && !(seconds > 0)) fail('--frames には --seconds が要る');
+  if (!Number.isFinite(startMs)) fail(`--start が不正: ${values.start}`);
   const port = Number(values.port);
   const wait = Number(values.wait);
   const video = values.video === undefined ? 0 : Number(values.video);
@@ -82,7 +102,10 @@ function parse() {
   if (!Number.isFinite(throttle) || throttle < 1)
     fail(`--cpu-throttle が不正: ${values['cpu-throttle']}`);
   const route = normalizeRoute(values.route);
-  const query = values.query ? `?${values.query.replace(/^\?/, '')}` : '';
+  const raw = (values.query ?? '').replace(/^\?/, '');
+  const withFreeze =
+    frames > 0 && !/(^|&)freeze=/.test(raw) ? [raw, 'freeze=1'].filter(Boolean).join('&') : raw;
+  const query = withFreeze ? `?${withFreeze}` : '';
 
   return {
     name: values.name,
@@ -90,6 +113,9 @@ function parse() {
     viewport: values.viewport as ViewportName,
     wait,
     video,
+    frames,
+    seconds,
+    startMs,
     port,
     ready: values.ready,
     throttle,
@@ -113,48 +139,6 @@ function normalizeRoute(raw: string): string {
     return restored;
   }
   return raw.startsWith('/') ? raw : `/${raw}`;
-}
-
-type ServerState = 'yoribi' | 'other' | 'down';
-
-/** そのポートで YORIBI の dev サーバが動いているか。別のアプリなら 'other'。 */
-async function probe(port: number): Promise<ServerState> {
-  try {
-    const res = await fetch(`http://localhost:${port}/`, { signal: AbortSignal.timeout(1000) });
-    const html = await res.text();
-    return res.ok && html.includes('<title>YORIBI</title>') ? 'yoribi' : 'other';
-  } catch {
-    return 'down';
-  }
-}
-
-async function startServer(port: number): Promise<ChildProcess> {
-  const child = spawn(process.execPath, [VITE_BIN, '--port', String(port), '--strictPort'], {
-    cwd: WEB_DIR,
-    env: { ...process.env, YORIBI_PORT: String(port) },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let log = '';
-  child.stdout?.on('data', (d: Buffer) => (log += d.toString()));
-  child.stderr?.on('data', (d: Buffer) => (log += d.toString()));
-
-  const deadline = Date.now() + 30_000;
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null) fail(`dev サーバが起動しなかった:\n${log}`);
-    if ((await probe(port)) === 'yoribi') return child;
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  stopServer(child);
-  fail(`dev サーバが 30 秒で応答しなかった:\n${log}`);
-}
-
-function stopServer(child: ChildProcess) {
-  if (child.exitCode !== null || child.pid === undefined) return;
-  if (process.platform === 'win32') {
-    spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
-  } else {
-    child.kill('SIGTERM');
-  }
 }
 
 function ffmpeg(args: string[]) {
@@ -187,15 +171,48 @@ function convertVideo(webm: string, mp4: string, sheet: string, seconds: number)
     '-an',
     mp4,
   ]);
+  contactSheet(mp4, sheet, seconds);
+}
+
+/** 1 秒おきのコマ（0 秒、1 秒、2 秒…の瞬間）を横に並べる。 */
+function contactSheet(mp4: string, sheet: string, seconds: number) {
   const frames = Math.max(1, Math.ceil(seconds));
   ffmpeg([
     '-i',
     mp4,
     '-vf',
-    `fps=1,scale=240:-2,tile=${frames}x1:padding=4:color=white`,
+    `select='isnan(prev_selected_t)+gte(t-prev_selected_t-0.001,1)',scale=240:-2,tile=${frames}x1:padding=4:color=white`,
+    '-fps_mode',
+    'passthrough',
     '-frames:v',
     '1',
     sheet,
+  ]);
+}
+
+/** 連番の PNG を mp4（H.264、yuv420p）にする。 */
+function encodeFrames(dir: string, fps: number, mp4: string, crf = 26) {
+  ffmpeg([
+    '-framerate',
+    String(fps),
+    '-i',
+    join(dir, 'f%05d.png'),
+    '-c:v',
+    'libx264',
+    '-pix_fmt',
+    'yuv420p',
+    '-crf',
+    String(crf),
+    '-preset',
+    'slow',
+    '-vf',
+    'scale=trunc(iw/2)*2:trunc(ih/2)*2',
+    '-r',
+    String(fps),
+    '-movflags',
+    '+faststart',
+    '-an',
+    mp4,
   ]);
 }
 
@@ -204,17 +221,7 @@ async function main() {
   mkdirSync(opts.out, { recursive: true });
 
   const problems: string[] = [];
-  let server: ChildProcess | undefined;
-  const state = await probe(opts.port);
-  if (state === 'other') {
-    fail(
-      `ポート ${opts.port} で YORIBI ではないサーバが動いている。--port か YORIBI_PORT で別のポートを使う`,
-    );
-  }
-  if (state === 'down') {
-    console.log(`dev サーバを起動する（${opts.port}）`);
-    server = await startServer(opts.port);
-  }
+  const server: ChildProcess | undefined = await ensureServer(opts.port);
 
   const videoDir = opts.video > 0 ? mkdtempSync(join(tmpdir(), 'yoribi-capture-')) : undefined;
   const preset = VIEWPORTS[opts.viewport];
@@ -293,6 +300,42 @@ async function main() {
     const png = join(opts.out, `${opts.name}.png`);
     await page.screenshot({ path: png });
     console.log(`png   ${show(png)}`);
+
+    if (opts.frames > 0) {
+      const mp4 = join(opts.out, `${opts.name}.mp4`);
+      const sheet = join(opts.out, `${opts.name}-contact.png`);
+      const n = Math.round(opts.frames * opts.seconds);
+      const dir = mkdtempSync(join(tmpdir(), 'yoribi-frames-'));
+      try {
+        const hasRender = await page.evaluate(
+          () => typeof (window as unknown as { __labRender?: unknown }).__labRender === 'function',
+        );
+        if (!hasRender)
+          throw new Error('ページに window.__labRender がない（labkit の runLab を使う）');
+        const t0 = Date.now();
+        for (let i = 0; i < n; i++) {
+          const t = opts.startMs + (i * 1000) / opts.frames;
+          await page.evaluate((tt) => {
+            (window as unknown as { __labRender: (t: number) => void }).__labRender(tt);
+          }, t);
+          await page.screenshot({ path: join(dir, `f${String(i).padStart(5, '0')}.png`) });
+        }
+        console.log(`frames ${n} 枚を ${((Date.now() - t0) / 1000).toFixed(1)} 秒で撮った`);
+        encodeFrames(dir, opts.frames, mp4);
+        let mb = statSync(mp4).size / 1024 / 1024;
+        for (const crf of [32, 36]) {
+          if (mb <= 3) break;
+          encodeFrames(dir, opts.frames, mp4, crf);
+          mb = statSync(mp4).size / 1024 / 1024;
+        }
+        contactSheet(mp4, sheet, opts.seconds);
+        console.log(`mp4   ${show(mp4)} (${mb.toFixed(2)} MB, ${opts.frames}fps, ${n} frames)`);
+        console.log(`sheet ${show(sheet)}`);
+        if (mb > 3) problems.push(`動画が 3MB を超えた: ${mb.toFixed(2)} MB`);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }
 
     if (videoDir) {
       const remaining = opts.video * 1000 - (Date.now() - started);
