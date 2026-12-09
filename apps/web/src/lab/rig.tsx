@@ -15,7 +15,6 @@ import {
   flat,
   hardShadow,
   Node,
-  parseStageQuery,
   PhotoItem,
   quantize,
   Plane,
@@ -31,6 +30,7 @@ import {
   type Material,
   type Rig,
 } from '@yoribi/stage';
+import { labQuery, labStageOptions, runLab } from '../labkit.ts';
 
 const BG = '#e4e0d8';
 const PAPER = '#d9d5cc';
@@ -271,24 +271,17 @@ function Links({ q }: { q: URLSearchParams }) {
 
 export default function RigLab() {
   const ref = useRef<HTMLCanvasElement>(null);
-  const q = parseStageQuery(window.location.search);
+  const q = labQuery();
 
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    const query = parseStageQuery(window.location.search);
+    const query = labQuery();
     const seed = query.seed ?? 1;
     const mat = (query.params.get('mat') ?? 'flat') as Mat;
     const view = query.params.get('view') ?? 'live';
     const abort = new AbortController();
-    const stage = new Stage({
-      canvas,
-      seed,
-      paper: PAPER,
-      background: BG,
-      frameRate: query.frameRate ?? null,
-      ...(query.debug ? { debug: query.debug } : {}),
-    });
+    const stage = new Stage({ canvas, ...labStageOptions(query), paper: PAPER, background: BG });
 
     if (view === 'poses') buildPoses(stage, seed, mat);
     else if (view === 'walk')
@@ -320,59 +313,26 @@ export default function RigLab() {
       );
     else buildLive(stage, seed, mat, query.params.get('pose') ?? 'stand', abort.signal);
 
-    const bench = Number(query.params.get('bench') ?? 0);
-    if (bench > 0) {
-      // 1 フレームの update + 描画の時間を測る（時計を 1/60 秒ずつ進める）。
-      // submit … stage.render() の中の時間（Canvas への命令を積むまで）
-      // frame  … それに 1 画素の読み戻しを足した時間（ラスタ化の完了まで待つので、実際の 1 フレームの重さに近い）
-      const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
-      const submit: number[] = [];
-      const frame: number[] = [];
-      for (let i = 0; i < bench + 20; i++) {
-        const t0 = performance.now();
-        stage.renderAt(i * (1000 / 60));
-        ctx.getImageData(0, 0, 1, 1);
-        const t1 = performance.now();
-        if (i >= 20) {
-          submit.push(stage.stats.renderMs);
-          frame.push(t1 - t0);
+    // 計測（?bench=）・準備の合図・連番の書き出しは labkit が受け持つ
+    const stop = runLab(stage, query, {
+      start: (st, q2) => {
+        if (q2.params.get('advance') === '1' && q2.t) {
+          // 再現性の確認用：0 から 1/60 秒ずつ advance して描き続け、t に着いたところで止める
+          // （seek で直接 t を描いた絵と画素が一致するはず）
+          const n = Math.ceil(q2.t / (1000 / 60));
+          for (let i = 0; i < n; i++) {
+            st.clock.advance(q2.t / n);
+            st.render();
+          }
+          if (!q2.freeze) st.start();
+        } else {
+          st.run({ t: q2.t ?? 0, freeze: q2.freeze });
         }
-      }
-      const summary = (xs: number[]) => {
-        const v = [...xs].sort((a, b) => a - b);
-        const pct = (p: number) =>
-          +(v[Math.min(v.length - 1, Math.floor(v.length * p))] ?? 0).toFixed(2);
-        return {
-          mean: +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2),
-          p50: pct(0.5),
-          p95: pct(0.95),
-          max: pct(1),
-        };
-      };
-      (window as unknown as { __captureReport: unknown }).__captureReport = {
-        frames: frame.length,
-        canvas: `${canvas.width}x${canvas.height}`,
-        submitMs: summary(submit),
-        frameMs: summary(frame),
-      };
-    }
-
-    if (query.params.get('advance') === '1' && query.t) {
-      // 再現性の確認用：0 から 1/60 秒ずつ advance して描き続け、t に着いたところで止める
-      // （seek で直接 t を描いた絵と画素が一致するはず）
-      const n = Math.ceil(query.t / (1000 / 60));
-      for (let i = 0; i < n; i++) {
-        stage.clock.advance(query.t / n);
-        stage.render();
-      }
-      if (!query.freeze) stage.start();
-    } else {
-      stage.run({ t: query.t ?? 0, freeze: query.freeze });
-    }
-    document.documentElement.dataset['ready'] = '1';
+      },
+    });
     return () => {
       abort.abort();
-      stage.destroy();
+      stop();
     };
   }, []);
 

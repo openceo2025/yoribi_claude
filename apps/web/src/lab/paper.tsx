@@ -23,7 +23,6 @@ import {
   Node,
   offset,
   outline,
-  parseStageQuery,
   PhotoItem,
   Plane,
   polygon,
@@ -37,6 +36,7 @@ import {
   type Material,
   type Primitive,
 } from '@yoribi/stage';
+import { labQuery, labStageOptions, runLab } from '../labkit.ts';
 import broccoliUrl from '../../../../fixtures/photos/broccoli.jpg';
 import rabbitUrl from '../../../../fixtures/photos/white-rabbit.jpg';
 import teruteruUrl from '../../../../fixtures/photos/teruteru-bozu.jpg';
@@ -388,43 +388,26 @@ function Links({ q }: { q: URLSearchParams }) {
 
 export default function PaperLab() {
   const ref = useRef<HTMLCanvasElement>(null);
-  const q = parseStageQuery(window.location.search);
+  const q = labQuery();
 
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    const query = parseStageQuery(window.location.search);
+    const query = labQuery();
     const seed = query.seed ?? 1;
     const view = query.params.get('view') ?? 'materials';
-    let stage: Stage | null = null;
-    let cancelled = false;
-
-    const setup = async () => {
-      const images =
-        view === 'photo'
-          ? await Promise.all([rabbitUrl, broccoliUrl, teruteruUrl].map(loadImage))
-          : [];
-      if (cancelled) return;
-      stage = new Stage({
-        canvas,
-        seed,
-        paper: PAPER,
-        background: BG,
-        frameRate: query.frameRate ?? null,
-        ...(query.debug ? { debug: query.debug } : {}),
-      });
+    const stage = new Stage({ canvas, ...labStageOptions(query), paper: PAPER, background: BG });
+    const before = (
+      view === 'photo'
+        ? Promise.all([rabbitUrl, broccoliUrl, teruteruUrl].map(loadImage))
+        : Promise.resolve([] as HTMLImageElement[])
+    ).then((images) => {
       if (view === 'cut') buildCut(stage, seed);
       else if (view === 'custom') buildCustom(stage, seed);
       else if (view === 'photo') buildPhoto(stage, seed, images);
       else buildMaterials(stage, seed);
-      stage.run({ t: query.t ?? 0, freeze: query.freeze });
-      document.documentElement.dataset['ready'] = '1';
-    };
-    void setup();
-    return () => {
-      cancelled = true;
-      stage?.destroy();
-    };
+    });
+    return runLab(stage, query, { before });
   }, []);
 
   return (

@@ -76,7 +76,8 @@ describe('止まり先の判定', () => {
   it('遅いとき：動かした量が閾値を越えれば進み、足りなければ戻る', () => {
     expect(decideTarget({ ...base, from: 2, progress: 2.4, velocity: 0.1 })).toBe(3);
     expect(decideTarget({ ...base, from: 2, progress: 2.1, velocity: 0.2 })).toBe(2);
-    expect(decideTarget({ ...base, from: 2, progress: 1.8, velocity: 0 })).toBe(2);
+    expect(decideTarget({ ...base, from: 2, progress: 1.9, velocity: 0 })).toBe(2);
+    expect(decideTarget({ ...base, from: 2, progress: 1.75, velocity: 0 })).toBe(1);
   });
 
   it('鍵のかかったページへは進まない。端より外へは行かない', () => {
