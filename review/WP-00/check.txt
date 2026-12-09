@@ -1,0 +1,63 @@
+$ npm ci
+
+added 185 packages, and audited 190 packages in 4s
+
+48 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+
+$ npm run check
+
+> check
+> npm run typecheck && npm run lint && npm run test
+
+
+> typecheck
+> tsc -p packages/scenario --noEmit && tsc -p apps/web --noEmit && tsc -p apps/web/tsconfig.node.json --noEmit && tsc -p tools --noEmit
+
+
+> lint
+> eslint . && prettier --check .
+
+Checking formatting...
+All matched files use Prettier code style!
+
+> test
+> vitest run
+
+
+ RUN  v5.1.2 <repo>
+
+
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+   Start at  20:14:21
+   Duration  207ms (transform 58%, import 18%, tests 17%, worker 7%)
+
+exit=0
+
+$ npx vitest run --reporter=verbose   (テスト名の一覧)
+
+ RUN  v5.1.2 <repo>
+
+ ✓ packages/scenario/test/beats.test.ts > BEATS > 90 件ある 1ms
+ ✓ packages/scenario/test/beats.test.ts > BEATS > 1〜30 日のそれぞれにちょうど 3 件あり、slot は 1, 2, 3 の順 1ms
+ ✓ packages/scenario/test/beats.test.ts > BEATS > 日は昇順に並ぶ 0ms
+ ✓ packages/scenario/test/beats.test.ts > BEATS > need は 1〜3 1ms
+ ✓ packages/scenario/test/beats.test.ts > BEATS > id は B01 から B90 の連番 0ms
+ ✓ packages/scenario/test/beats.test.ts > BEATS > 見出し・語り・要求は空でない 3ms
+ ✓ packages/scenario/test/beats.test.ts > BEATS > examples に空の要素がない 1ms
+ ✓ packages/scenario/test/beats.test.ts > BEATS > request に「火」「炎」「燃」を含まない 0ms
+ ✓ packages/scenario/test/beats.test.ts > BEATS > legacy/yoribi.html から再抽出した結果と一字も違わない 2ms
+ ✓ packages/scenario/test/beats.test.ts > BEATS > 各ビートを legacy の行の形に戻すと、legacy にその行がそのままある 1ms
+ ✓ packages/scenario/test/beats.test.ts > BEATS > beats.generated.ts が最新の抽出結果と一致する 1ms
+ ✓ packages/scenario/test/beats.test.ts > extractBeats > examples は「・」で区切り、空文字なら空配列 0ms
+ ✓ packages/scenario/test/beats.test.ts > extractBeats > CRLF の入力でも同じ結果になる 0ms
+ ✓ packages/scenario/test/beats.test.ts > extractBeats > 形の違う行があれば止まる 0ms
+
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+   Start at  20:14:22
+   Duration  171ms (tests 35%, import 31%, transform 25%, worker 9%)
+

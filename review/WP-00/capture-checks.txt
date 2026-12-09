@@ -1,0 +1,27 @@
+# 一時的に src/lab/probe.tsx と src/lab/boom/index.tsx（わざと例外を投げる）を足し、ルーターは触らずに撮った記録。
+# 確認後に両方とも消した。撮影時の capture は絶対パスを出していたので、パスだけリポジトリ相対に書き換えている。 lab-boom.png は白紙なので残していない。
+# 実行: MSYS_NO_PATHCONV=1 npm run capture -- --route /lab/probe | /lab | /lab/boom --out review/WP-00 --port 5180
+
+
+
+dev サーバを起動する（5180）
+metrics lab-added: {"innerWidth":390,"innerHeight":844,"scrollWidth":390,"scrollHeight":844,"canvasCss":null,"canvasPx":null}
+png   review/WP-00/lab-added.png
+dev サーバを止めた
+exit=0
+
+
+dev サーバを起動する（5180）
+metrics lab-index: {"innerWidth":390,"innerHeight":844,"scrollWidth":390,"scrollHeight":844,"canvasCss":null,"canvasPx":null}
+png   review/WP-00/lab-index.png
+dev サーバを止めた
+exit=0
+
+
+dev サーバを起動する（5180）
+metrics lab-boom: {"innerWidth":390,"innerHeight":844,"scrollWidth":390,"scrollHeight":844,"canvasCss":null,"canvasPx":null}
+png   review/WP-00/lab-boom.png
+dev サーバを止めた
+capture: 問題が 1 件
+  pageerror: boom: capture はこれを拾って終了コード 1 にするはず
+exit=1

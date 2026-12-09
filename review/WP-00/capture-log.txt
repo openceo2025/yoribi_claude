@@ -1,0 +1,30 @@
+$ npm run capture -- --route / --name hello-mobile --viewport mobile --out review/WP-00 --port 5180
+dev サーバを起動する（5180）
+metrics hello-mobile: {"innerWidth":390,"innerHeight":844,"scrollWidth":390,"scrollHeight":844,"canvasCss":"390x844","canvasPx":"780x1688"}
+png   review/WP-00/hello-mobile.png
+dev サーバを止めた
+exit=0
+
+$ npm run capture -- --route / --name hello-desktop --viewport desktop --out review/WP-00 --port 5180
+dev サーバを起動する（5180）
+metrics hello-desktop: {"innerWidth":1280,"innerHeight":800,"scrollWidth":1280,"scrollHeight":800,"canvasCss":"1280x800","canvasPx":"1280x800"}
+png   review/WP-00/hello-desktop.png
+dev サーバを止めた
+exit=0
+
+$ npm run capture -- --route / --name hello-video --viewport mobile --video 4 --out review/WP-00 --port 5180
+dev サーバを起動する（5180）
+metrics hello-video: {"innerWidth":390,"innerHeight":844,"scrollWidth":390,"scrollHeight":844,"canvasCss":"390x844","canvasPx":"780x1688"}
+png   review/WP-00/hello-video.png
+mp4   review/WP-00/hello-video.mp4 (0.01 MB)
+sheet review/WP-00/hello-video-contact.png
+dev サーバを止めた
+exit=0
+
+$ npm run capture -- --route /lab/hello --name lab-hello --viewport mobile --query seed=7 --out review/WP-00 --port 5180
+dev サーバを起動する（5180）
+metrics lab-hello: {"innerWidth":390,"innerHeight":844,"scrollWidth":390,"scrollHeight":844,"canvasCss":"390x844","canvasPx":"780x1688"}
+png   review/WP-00/lab-hello.png
+dev サーバを止めた
+exit=0
+
