@@ -89,6 +89,8 @@ WP-03 の実装者は、この README と見本だけを読んで絵を載せる
 
 `packages/stage`、`apps/web/src/lab/rig.*` と `paper.*`、`tools/capture`（連番撮影など必要な拡張）、`review/WP-01/`。
 
+新しいパッケージをつなぐための最小限の変更も可：ルートの `package.json`（`typecheck` に `packages/stage` を足す）、`apps/web/package.json`（依存の追加）、`package-lock.json`、`vitest.config.ts`、`eslint.config.js`。ポートの変更のための `apps/web/vite.config.ts`、`.claude/launch.json`、`CLAUDE.md` の「コマンド」節。
+
 ## やらないこと
 
 - 縦フリックのめくり、カメラ、光、動画の書き出し（WP-02）。
