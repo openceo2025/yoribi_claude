@@ -1,0 +1,9 @@
+node_modules/
+dist/
+legacy/
+docs/
+fixtures/
+review/
+CLAUDE.md
+package-lock.json
+packages/scenario/src/beats.generated.ts

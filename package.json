@@ -1,0 +1,42 @@
+{
+  "name": "yoribi",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "tools/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @yoribi/web",
+    "build": "npm run build -w @yoribi/web",
+    "preview": "npm run preview -w @yoribi/web",
+    "typecheck": "tsc -p packages/scenario --noEmit && tsc -p apps/web --noEmit && tsc -p apps/web/tsconfig.node.json --noEmit && tsc -p tools --noEmit",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "extract-beats": "node tools/extract-beats/cli.ts",
+    "capture": "node tools/capture/capture.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.2.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
+    "playwright": "1.59.1",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}
