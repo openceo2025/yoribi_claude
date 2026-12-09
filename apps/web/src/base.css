@@ -1,0 +1,21 @@
+html,
+body,
+#root {
+  margin: 0;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.full-canvas {
+  display: block;
+  width: 100vw;
+  height: 100dvh;
+  touch-action: none;
+}
+
+.dev-text {
+  margin: 0;
+  padding: 16px;
+  font: 14px/1.6 sans-serif;
+}
