@@ -2,13 +2,16 @@
 //
 //   npm run capture -- --route /lab/x --name foo --out review/WP-xx
 //                      [--viewport mobile|desktop] [--wait ms] [--video 秒] [--query "t=1200&seed=7"]
-//                      [--port 5180]
+//                      [--port 5180] [--ready] [--cpu-throttle 4]
 //
 // - dev サーバが動いていなければ自分で起動し、終わったら止める。
 //   ポートは --port か環境変数 YORIBI_PORT（既定 5180）。
 // - --video を付けると webm を録って mp4 に変換し、コマの一覧画像（<name>-contact.png）も出す。
 // - コンソールのエラー、pageerror、読み込みの失敗、外部への通信があれば、撮影が成功していても
 //   終了コードを 1 にする。
+// - --ready を付けると、ページが document.documentElement.dataset.ready = '1' にするまで待つ（最大 20 秒）。
+// - --cpu-throttle で CPU を N 倍遅くする（Chrome DevTools Protocol の Emulation.setCPUThrottlingRate）。
+// - ページが window.__captureReport に値を置いていれば、その JSON を出力する（計測値の受け渡し）。
 // - ブラウザはキャッシュ済みのもの（Playwright 1.59.1 用）だけを使う。ダウンロードはしない。
 
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
@@ -59,6 +62,8 @@ function parse() {
       video: { type: 'string' },
       query: { type: 'string' },
       port: { type: 'string', default: process.env['YORIBI_PORT'] ?? '5180' },
+      ready: { type: 'boolean', default: false },
+      'cpu-throttle': { type: 'string' },
     },
     strict: true,
   });
@@ -73,6 +78,9 @@ function parse() {
   if (!Number.isFinite(wait) || wait < 0) fail(`--wait が不正: ${values.wait}`);
   if (!Number.isFinite(video) || video < 0) fail(`--video が不正: ${values.video}`);
 
+  const throttle = values['cpu-throttle'] === undefined ? 1 : Number(values['cpu-throttle']);
+  if (!Number.isFinite(throttle) || throttle < 1)
+    fail(`--cpu-throttle が不正: ${values['cpu-throttle']}`);
   const route = normalizeRoute(values.route);
   const query = values.query ? `?${values.query.replace(/^\?/, '')}` : '';
 
@@ -83,6 +91,8 @@ function parse() {
     wait,
     video,
     port,
+    ready: values.ready,
+    throttle,
     url: `http://localhost:${port}${route}${query}`,
   };
 }
@@ -241,6 +251,12 @@ async function main() {
       }
     });
 
+    if (opts.throttle > 1) {
+      const cdp = await context.newCDPSession(page);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: opts.throttle });
+      console.log(`cpu throttle x${opts.throttle}`);
+    }
+
     const started = Date.now();
     const res = await page.goto(opts.url, { waitUntil: 'load' });
     if (!res?.ok()) problems.push(`HTTP ${res?.status() ?? '?'}: ${opts.url}`);
@@ -248,7 +264,16 @@ async function main() {
       await document.fonts.ready;
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     });
+    if (opts.ready) {
+      await page.waitForFunction(() => document.documentElement.dataset['ready'] === '1', null, {
+        timeout: 20_000,
+      });
+    }
     await page.waitForTimeout(opts.wait);
+    const report = await page.evaluate(
+      () => (window as unknown as { __captureReport?: unknown }).__captureReport ?? null,
+    );
+    if (report !== null) console.log(`report ${opts.name}: ${JSON.stringify(report)}`);
 
     const metrics = await page.evaluate(() => {
       const se = document.scrollingElement ?? document.documentElement;
