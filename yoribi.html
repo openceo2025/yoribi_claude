@@ -1,0 +1,1377 @@
+<title>YORIBI 無人島</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700&family=Zen+Maru+Gothic:wght@400;500;700&display=swap">
+<style>
+:root{
+  --sky-a:#A9DCE0; --sky-b:#DCE9D6; --sky-c:#F0DFB4;
+  --sea:#3F8B92; --sea-d:#2F6E78;
+  --sand:#E3C88F; --sand-d:#D2B073; --sand-l:#EFDCB4;
+  --hill:#7C9A63; --hill-d:#5B7A4C; --far:#9FB9A8;
+  --ink:#33261C; --ink-2:#5C4A3A; --ink-3:#8A7562;
+  --fire:#D9531E; --fire-l:#F0913B; --leaf:#62804A;
+  --paper:#F6EAD2; --paper-2:#EEDDBC; --edge:#C9AE81;
+  --shadow:rgba(51,38,28,.16);
+  --sheet:#F6EAD2; --sheet-ink:#33261C;
+  --f-disp:"Shippori Mincho",serif;
+  --f-ui:"Zen Maru Gothic",system-ui,sans-serif;
+  --col:min(100%,480px);
+}
+:root[data-scene="night"]{
+  --sky-a:#0D1622; --sky-b:#152739; --sky-c:#22374A;
+  --sea:#12303C; --sea-d:#0B222C;
+  --sand:#31404C; --sand-d:#25313B; --sand-l:#3C4D5A;
+  --hill:#1E3340; --hill-d:#152531; --far:#243848;
+  --ink:#F2E6CC; --ink-2:#C8B9A0; --ink-3:#93866F;
+  --fire:#E8762B; --fire-l:#F6BE5E; --leaf:#3D5744;
+  --paper:#26343F; --paper-2:#1D2A34; --edge:#3E5260;
+  --shadow:rgba(0,0,0,.4);
+  --sheet:#202D37; --sheet-ink:#F2E6CC;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--sky-b);color:var(--ink);
+  font-family:var(--f-ui);-webkit-font-smoothing:antialiased;
+  overscroll-behavior:none;
+  transition:background .8s ease,color .8s ease;
+}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+:focus-visible{outline:2.5px solid var(--fire);outline-offset:2px;border-radius:4px}
+h1,h2,h3{margin:0;font-family:var(--f-disp);font-weight:600;text-wrap:balance}
+p{margin:0}
+.hide{display:none !important}
+
+#app{position:relative;min-height:100dvh;display:flex;flex-direction:column;align-items:center}
+.stagewrap{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.col{position:relative;z-index:1;width:var(--col);flex:1;display:flex;flex-direction:column;min-height:100dvh}
+
+.plane{position:absolute;left:50%;translate:-50% 0;width:max(760px,108vw);will-change:transform}
+.pl-sky{inset:0;width:100%;left:0;translate:none;
+  background:linear-gradient(180deg,var(--sky-a) 0%,var(--sky-b) 46%,var(--sky-c) 100%);
+  transition:background .8s ease}
+.pl-sun{top:7vh}
+.pl-far{top:33vh}
+.pl-hill{top:39vh}
+.pl-sea{top:51vh}
+.pl-shore{top:59vh}
+.plane svg{display:block;width:100%;height:auto}
+.grain{position:absolute;inset:0;opacity:.45;mix-blend-mode:multiply;
+  background-image:radial-gradient(circle at 1px 1px,rgba(120,95,60,.22) 1px,transparent 0);
+  background-size:4px 4px}
+:root[data-scene="night"] .grain{mix-blend-mode:screen;opacity:.2;
+  background-image:radial-gradient(circle at 1px 1px,rgba(255,240,210,.3) 1px,transparent 0)}
+
+.bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:8px;
+  padding:10px 14px;background:color-mix(in srgb,var(--paper) 84%,transparent);
+  backdrop-filter:blur(8px);border-bottom:1px solid var(--edge)}
+.brand{font-family:var(--f-disp);font-weight:700;letter-spacing:.16em;font-size:15px}
+.phase{font-size:11px;letter-spacing:.12em;padding:3px 9px;border:1px solid var(--edge);
+  border-radius:999px;color:var(--ink-2);white-space:nowrap}
+.bar .sp{flex:1}
+.iconbtn{width:34px;height:34px;display:grid;place-items:center;border-radius:9px;font-size:15px;
+  color:var(--ink-2)}
+.iconbtn:hover{background:color-mix(in srgb,var(--edge) 40%,transparent)}
+
+.scroller{flex:1;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;
+  -webkit-overflow-scrolling:touch}
+.scroller::-webkit-scrollbar{display:none}
+.panel{min-height:calc(100dvh - 56px);scroll-snap-align:start;scroll-snap-stop:always;
+  display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding:22px 18px 30px}
+.daymark{font-family:var(--f-disp);font-size:11px;letter-spacing:.28em;color:var(--ink-2);
+  display:flex;align-items:center;gap:9px}
+.daymark::after{content:"";flex:1;height:1px;background:var(--edge)}
+.narr{font-family:var(--f-disp);font-size:19px;line-height:1.9;letter-spacing:.03em}
+.beattitle{font-family:var(--f-disp);font-size:27px;line-height:1.4;letter-spacing:.04em}
+.anim .daymark{animation:rise .5s .02s backwards cubic-bezier(.2,.8,.3,1)}
+.anim .beattitle{animation:rise .55s .09s backwards cubic-bezier(.2,.8,.3,1)}
+.anim .narr{animation:rise .6s .17s backwards cubic-bezier(.2,.8,.3,1)}
+.anim .ask{animation:rise .65s .25s backwards cubic-bezier(.2,.8,.3,1)}
+.anim .strip{animation:rise .7s .32s backwards cubic-bezier(.2,.8,.3,1)}
+@keyframes rise{from{transform:translateY(16px);opacity:.001}}
+
+.ask{border:1.5px solid var(--edge);background:color-mix(in srgb,var(--paper) 90%,transparent);
+  border-radius:3px;padding:13px 15px;display:flex;flex-direction:column;gap:7px;
+  box-shadow:2px 3px 0 var(--shadow)}
+.ask .lab{font-size:10px;letter-spacing:.22em;color:var(--fire);font-weight:700}
+.ask .q{font-family:var(--f-disp);font-size:17px;line-height:1.6}
+.ask .ex{font-size:12px;line-height:1.7;color:var(--ink-3)}
+.need{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--ink-2);
+  font-variant-numeric:tabular-nums}
+.pips{display:flex;gap:4px}
+.pip{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--edge);background:transparent}
+.pip.on{background:var(--fire);border-color:var(--fire)}
+
+.strip{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 8px}
+.strip::-webkit-scrollbar,.sheet .body::-webkit-scrollbar{display:none}
+.strip,.sheet .body{scrollbar-width:none;-ms-overflow-style:none}
+.scrap{position:relative;flex:0 0 auto;width:126px;background:var(--paper);padding:7px 7px 22px;
+  box-shadow:2px 3px 0 var(--shadow);border:1px solid var(--edge)}
+.scrap:nth-child(3n){rotate:-1.6deg}
+.scrap:nth-child(3n+2){rotate:1.4deg}
+.scrap img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:var(--sand-l)}
+.scrap .who{position:absolute;left:7px;right:7px;bottom:5px;font-size:10.5px;color:var(--ink-2);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scrap .flagbtn{position:absolute;top:9px;right:9px;width:22px;height:22px;border-radius:50%;
+  background:rgba(0,0,0,.42);color:#fff;font-size:11px;display:grid;place-items:center;opacity:0}
+.scrap:hover .flagbtn,.scrap:focus-within .flagbtn{opacity:1}
+.scrap .cap{font-size:11px;line-height:1.55;color:var(--ink-2);margin-top:5px;
+  max-height:3.5em;overflow:hidden}
+
+.act{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.btn{border:1.5px solid var(--ink);background:var(--ink);color:var(--paper);border-radius:2px;
+  padding:11px 17px;font-size:14px;font-weight:700;letter-spacing:.05em;
+  box-shadow:2px 3px 0 var(--shadow);transition:transform .12s,box-shadow .12s}
+.btn:active{transform:translate(2px,3px);box-shadow:0 0 0 var(--shadow)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--edge)}
+.btn.fire{background:var(--fire);border-color:var(--fire);color:#fff}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.btn.sm{padding:7px 12px;font-size:12.5px}
+.note{font-size:12px;color:var(--ink-3);line-height:1.75}
+.locked{border:1.5px dashed var(--edge);border-radius:3px;padding:12px 14px;font-size:13px;
+  color:var(--ink-2);line-height:1.75;background:color-mix(in srgb,var(--paper) 55%,transparent)}
+
+.cast{display:flex;justify-content:center;align-items:flex-end;gap:1px;height:70px;margin-bottom:-4px}
+.cast .fig{width:36px;height:64px}
+
+.nightwrap{display:flex;flex-direction:column;flex:1;padding:0 0 24px}
+.viewport{position:relative;width:100%;height:clamp(340px,58dvh,560px);overflow:hidden;
+  background:#08121B;border-top:1px solid var(--edge);border-bottom:1px solid var(--edge);
+  overscroll-behavior:none;cursor:pointer;touch-action:none;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.viewport:focus-visible{outline:2.5px solid var(--fire);outline-offset:-3px}
+.world{position:relative}
+.world>.isl{position:absolute;left:0;top:0;display:block}
+.firelight{position:absolute;width:560px;height:560px;translate:-50% -50%;border-radius:50%;
+  pointer-events:none;z-index:2;
+  background:radial-gradient(closest-side,rgba(246,190,94,.30),rgba(232,118,43,.11) 46%,transparent 72%);
+  animation:flick 3.6s ease-in-out infinite}
+.campfire{width:66px;height:76px;pointer-events:none;translate:-50% -80%;display:block}
+@keyframes flick{0%,100%{opacity:.78;transform:translate(-50%,-50%) scale(1)}
+  50%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}}
+.actor{position:absolute;width:46px;height:80px;translate:-50% -88%;padding:0;z-index:4;
+  transition:opacity .6s linear}
+.actor .fig{width:100%;height:100%;display:block}
+.actor .bub{position:absolute;left:50%;bottom:100%;translate:-50% 0;margin-bottom:4px;
+  background:var(--paper);color:var(--ink);border:1px solid var(--edge);font-size:11px;
+  line-height:1.5;padding:5px 8px;width:max-content;max-width:124px;text-align:left;
+  box-shadow:1px 2px 0 var(--shadow);rotate:-1deg;pointer-events:none}
+.actor .ring{position:absolute;left:50%;bottom:-4px;translate:-50% 0;width:38px;height:12px;
+  border:2px solid var(--fire);border-radius:50%;opacity:.9;pointer-events:none}
+.actor .nmtag{position:absolute;left:50%;top:100%;translate:-50% 0;margin-top:2px;font-size:9.5px;
+  color:#CBBBA0;white-space:nowrap;pointer-events:none;text-shadow:0 1px 2px #000}
+.actor.near .fig{filter:drop-shadow(0 0 8px rgba(246,190,94,.8))}
+.actor.walking .fig .legL{animation:wlegL .46s ease-in-out infinite}
+.actor.walking .fig .legR{animation:wlegR .46s ease-in-out infinite}
+.actor.walking .fig .armL{animation:warmL .46s ease-in-out infinite}
+.actor.walking .fig .armR{animation:warmR .46s ease-in-out infinite}
+.actor.walking .fig{animation:hop .23s ease-in-out infinite}
+@keyframes wlegL{0%,100%{rotate:15deg}50%{rotate:-15deg}}
+@keyframes wlegR{0%,100%{rotate:-15deg}50%{rotate:15deg}}
+@keyframes warmL{0%,100%{rotate:-13deg}50%{rotate:13deg}}
+@keyframes warmR{0%,100%{rotate:13deg}50%{rotate:-13deg}}
+@keyframes hop{0%,100%{translate:0 0}50%{translate:0 -2.5px}}
+.mark{position:absolute;width:24px;height:24px;translate:-50% -50%;z-index:1;pointer-events:none;
+  border:2px solid rgba(246,190,94,.8);border-radius:50%;animation:mk 1.1s ease-in-out infinite}
+@keyframes mk{0%,100%{scale:.82;opacity:.5}50%{scale:1.18;opacity:.95}}
+.nightbar{display:flex;gap:8px;align-items:center;padding:11px 16px 0;flex-wrap:wrap}
+.hint{text-align:center;font-size:12px;color:var(--ink-3);margin-top:10px;line-height:1.75}
+.circlebar{display:flex;align-items:center;gap:7px;justify-content:center;
+  margin-top:10px;flex-wrap:wrap}
+.chip{border:1px solid var(--edge);border-radius:999px;padding:4px 11px;font-size:11.5px;
+  background:color-mix(in srgb,var(--paper) 70%,transparent);color:var(--ink-2)}
+.chip.on{border-color:var(--fire);color:var(--fire)}
+
+.sheet{position:fixed;left:50%;translate:-50% 0;bottom:0;width:var(--col);max-height:84dvh;
+  background:var(--sheet);color:var(--sheet-ink);z-index:40;border-top:2px solid var(--edge);
+  border-radius:12px 12px 0 0;display:flex;flex-direction:column;
+  box-shadow:0 -8px 30px var(--shadow);animation:up .3s cubic-bezier(.2,.8,.3,1)}
+@keyframes up{from{transform:translateY(24px);opacity:.4}}
+.scrim{position:fixed;inset:0;background:rgba(20,14,8,.45);z-index:39;animation:fade .25s}
+@keyframes fade{from{opacity:0}}
+.sheet .sh{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--edge)}
+.sheet .sh h2{font-size:16px;flex:1;line-height:1.4}
+.sheet .body{overflow-y:auto;padding:14px 16px 18px;display:flex;flex-direction:column;gap:13px}
+.sheet .foot{border-top:1px solid var(--edge);padding:11px 14px;display:flex;gap:8px;align-items:flex-end}
+textarea,input[type=text],select{width:100%;font:inherit;font-size:14.5px;color:var(--ink);
+  background:color-mix(in srgb,var(--paper) 60%,transparent);border:1.5px solid var(--edge);
+  border-radius:3px;padding:10px 11px;resize:none}
+label.fl{font-size:11px;letter-spacing:.14em;color:var(--ink-2);display:block;margin-bottom:5px}
+.mut{display:flex;gap:10px}
+.mut .av{width:28px;height:50px;flex:0 0 auto;margin-top:-4px}
+.mut .bd{flex:1;min-width:0}
+.mut .nm{font-size:11.5px;color:var(--ink-2);display:flex;gap:8px;align-items:baseline}
+.mut .tx{font-family:var(--f-disp);font-size:15.5px;line-height:1.85;margin-top:3px;
+  word-break:break-word;white-space:pre-wrap}
+.mut .tm{font-size:10.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.dayrow{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--edge);
+  width:100%;text-align:left}
+.dayrow .n{font-family:var(--f-disp);font-size:12.5px;letter-spacing:.16em;color:var(--ink-2);
+  flex:0 0 62px;font-variant-numeric:tabular-nums}
+.dayrow .th{display:flex;gap:4px;flex:1;overflow:hidden}
+.dayrow .th img{width:34px;height:34px;object-fit:cover;border:1px solid var(--edge);
+  background:var(--sand-l)}
+.toast{position:fixed;left:50%;translate:-50% 0;bottom:18px;z-index:60;background:var(--ink);
+  color:var(--paper);font-size:13px;padding:11px 16px;border-radius:3px;max-width:88vw;
+  box-shadow:2px 3px 0 var(--shadow);animation:up .25s;line-height:1.6}
+:root[data-scene="night"] .toast{background:var(--paper);color:var(--ink)}
+
+.arrive{flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:26px 20px 40px}
+.arrive h1{font-size:32px;letter-spacing:.2em;text-align:center}
+.arrive .sub{text-align:center;font-family:var(--f-disp);font-size:15px;line-height:2;
+  color:var(--ink-2)}
+.mecard{display:flex;gap:16px;align-items:center;border:1.5px solid var(--edge);background:var(--paper);
+  padding:14px;box-shadow:3px 4px 0 var(--shadow)}
+.mecard .fig{width:64px;height:110px;flex:0 0 auto}
+.small{font-size:12px;color:var(--ink-3);line-height:1.8}
+.rows{display:flex;flex-direction:column;gap:14px}
+.arch{display:flex;flex-direction:column}
+.devbadge{font-size:10px;letter-spacing:.14em;padding:3px 8px;border-radius:999px;
+  background:repeating-linear-gradient(135deg,var(--fire) 0 6px,color-mix(in srgb,var(--fire) 70%,#000) 6px 12px);
+  color:#fff;font-weight:700;white-space:nowrap}
+.devnote{font-size:10.5px;color:var(--fire);letter-spacing:.02em}
+.devbox{border:1.5px dashed var(--fire);border-radius:3px;padding:11px 12px;
+  background:color-mix(in srgb,var(--fire) 8%,transparent)}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;
+    transition-duration:.001ms !important}
+}
+</style>
+
+<div id="app">
+  <div class="stagewrap" aria-hidden="true">
+    <div class="plane pl-sky"></div>
+    <div class="plane pl-sun" id="plSun"></div>
+    <div class="plane pl-far" id="plFar"></div>
+    <div class="plane pl-hill" id="plHill"></div>
+    <div class="plane pl-sea" id="plSea"></div>
+    <div class="plane pl-shore" id="plShore"></div>
+    <div class="grain"></div>
+  </div>
+  <div class="col" id="col"></div>
+</div>
+<style>
+.fig .pt{transform-box:fill-box}
+.fig .armL,.fig .armR{transform-origin:50% 10%}
+.fig .legL,.fig .legR{transform-origin:50% 4%}
+.fig .head{transform-origin:50% 90%}
+.fig .torso{transform-origin:50% 100%}
+.fig .armL{animation:swL 3.6s ease-in-out infinite}
+.fig .armR{animation:swR 3.9s ease-in-out infinite}
+.fig .legL{animation:stL 4.4s ease-in-out infinite}
+.fig .legR{animation:stR 4.7s ease-in-out infinite}
+.fig .head{animation:bob 3.2s ease-in-out infinite}
+.fig .torso{animation:brt 3.2s ease-in-out infinite}
+@keyframes swL{0%,100%{rotate:4deg}50%{rotate:-5deg}}
+@keyframes swR{0%,100%{rotate:-4deg}50%{rotate:5deg}}
+@keyframes stL{0%,100%{rotate:1.6deg}50%{rotate:-1.6deg}}
+@keyframes stR{0%,100%{rotate:-1.6deg}50%{rotate:1.6deg}}
+@keyframes bob{0%,100%{translate:0 .5px}50%{translate:0 -.9px}}
+@keyframes brt{0%,100%{scale:1 1}50%{scale:1.012 .99}}
+.flame{transform-box:fill-box;transform-origin:50% 100%;animation:fl 1.9s ease-in-out infinite}
+.flame.b{animation-duration:2.5s;animation-delay:-.7s}
+@keyframes fl{0%,100%{scale:1 1;rotate:-2deg}50%{scale:.94 1.08;rotate:2.5deg}}
+@media (prefers-reduced-motion:reduce){.fig *,.flame{animation:none !important}}
+</style>
+<script>
+"use strict";
+var YB = {};
+
+/* ---------- 生存ストーリー 90ビート ----------
+   [日, 見出し, 語り, 写真の要求, 例, 必要人数] */
+YB.BEATS = [
+[1,"まぶたを開ける","波の音で目が覚めた。ここがどこか、まだ誰も知らない。","いま目を上げて、最初に見えるもの","天井・窓・空・画面・吊り革",3],
+[1,"手に握っていたもの","気がつくと、手の中に何かを持っていた。","いまポケットかカバンに入っているもの","鍵・イヤホン・薬・レシート・お守り",1],
+[1,"浜の漂着物","波打ち際に、いくつか流れ着いている。","持ち物の中で、いちばん役に立ちそうなもの","ライター・爪切り・充電器・ペン",3],
+[2,"飲める水","誰かが言った。「水を探そう」","今日あなたが飲んだ水","ペットボトル・水道・井戸・自販機・麦茶・コーヒー",3],
+[2,"まだ足りない","三人分では足りなかった。もっと。","もう一杯、さっきとは違う飲みもの","白湯・炭酸・チャイ・ジュース",2],
+[2,"水を貯める","溜めておかないと、明日がない。","家にあるいちばん大きな容器","鍋・バケツ・水筒・浴槽",1],
+[3,"すぐ食べられるもの","腹が減った。今すぐ口に入るものがいる。","調理せずに今すぐ食べられるもの","バナナ・パン・チーズ・干し肉・ナツメヤシ",3],
+[3,"温かいもの","冷えた体に、温かいものを。","今日口にした温かいもの","スープ・味噌汁・お茶・湯気",1],
+[3,"最初の食事","六人で、初めて同じ時間に食べた。","今日食べたもの","世界の食卓が、一度に並ぶ",3],
+[4,"今夜眠る場所","日が傾いてきた。どこで眠る。","あなたが今夜眠る場所","ベッド・床・ソファ・車の中",3],
+[4,"体にかけるもの","夜は冷える。","毛布、上掛け、寝袋","",1],
+[4,"頭の下","石は硬すぎた。","枕、または頭の下に敷けるもの","腕・畳んだ服・本",1],
+[5,"日差しを遮るもの","影がない。肌が焼ける。","日差しを遮るもの","カーテン・帽子・日傘・サングラス・木陰・ブラインド",3],
+[5,"涼しくなるもの","とにかく暑い。","涼しくなるもの","扇風機・エアコン・氷・うちわ・アイス",3],
+[5,"乾かす","濡れたままだと、腐る。干そう。","干してあるもの","洗濯物・干物・タオル・傘",2],
+[6,"高いところへ登る","この島がどれくらいの大きさか、誰も知らない。","いる場所から見える、いちばん遠くの景色","",3],
+[6,"足元","歩き回るには、足を守らないと。","あなたの靴","",1],
+[6,"旗を立てる","ここが自分たちの場所だと、分かるように。","目印になるもの","旗・看板・のぼり・目立つ色のもの",1],
+[7,"切るもの","素手ではどうにもならない。","家でいちばんよく切れるもの","包丁・鋏・カッター",1],
+[7,"結ぶもの","結べれば、たいていのものは作れる。","紐、ロープ、ケーブル、靴ひも","",1],
+[7,"運ぶもの","両手だけでは足りない。","かご、袋、箱","",2],
+[8,"水の中","海には、食べられるものがいるはずだ。","水の中にあるもの","水槽・鍋の中・グラス・川",1],
+[8,"釣り針をつくる","曲がっていて、先が尖っているもの。","曲がったもの、または尖ったもの","フック・釘・安全ピン・フォーク",2],
+[8,"今日の魚","一匹釣れた。分けて食べよう。","魚、または魚だったもの","刺身・缶詰・煮付け・干物・水族館",3],
+[9,"濡れているもの","空が低い。雨が来る。","いま濡れているもの","シンク・水滴・洗い物・風呂",3],
+[9,"雨をしのぐ","全部濡れたら、食べ物も道具も終わる。","雨をしのぐもの","傘・雨具・軒下・レインコート",1],
+[9,"雨水をためる","雨は、水でもある。","上を向けて置ける容器","",2],
+[10,"実","木に、何か生っている。","果物、木の実","",3],
+[10,"種","食べ終わったあとに、残るもの。","種、豆、米粒、芯","",1],
+[10,"土","植えるなら、土がいる。","土・植木鉢・地面・隙間の草","",1],
+[11,"日を数える","何日目か、分からなくなってきた。","今日の日付が写っているもの","新聞・レシート・画面・カレンダー",1],
+[11,"書くもの","覚えておくには、書くしかない。","ペン、鉛筆、自分の書いた文字","",1],
+[11,"島の地図","それぞれが歩いた道を、つなげてみる。","あなたが毎日通る道","",3],
+[12,"甘いもの","木の洞に、蜂の巣があった。","あなたの近くにある甘いもの","砂糖・チョコ・蜂蜜・果物・練乳",1],
+[12,"分ける","六人で分けるには、どうする。","誰かと分けたことのある食べもの","",3],
+[12,"器","手のひらでは、こぼれる。","いつも使っている食器","茶碗・マグ・皿",1],
+[13,"寒いとき着るもの","気温が下がった。","寒いとき着るもの","コート・毛布・こたつ・カーディガン",3],
+[13,"温める道具","着るだけでは足りない。","体を温める道具","ヒーター・湯たんぽ・カイロ・電気毛布",2],
+[13,"あたたかい場所","いちばんあたたかいところに、みんなで寄る。","あなたの部屋でいちばんあたたかい場所","",1],
+[14,"夜の音","昨夜、何かの声がした。風ではなかった。","夜に聞こえる音の出どころ","冷蔵庫・車道・犬・時計・空調",1],
+[14,"静けさ","息を殺して、耳をすます。","いまいちばん静かな場所","",1],
+[14,"灯り","暗いと、余計に怖い。","夜のあなたの灯り","蛍光灯・裸電球・スマホ・街灯",3],
+[15,"風が出てきた","木が鳴っている。","風で動いているもの","洗濯物・木・旗・髪・カーテン",3],
+[15,"飛ばされないように","押さえておかないと、全部持っていかれる。","重し、または石","",1],
+[15,"嵐が過ぎた","壊れたものを、数える。","壊れたもの、古くなったもの","ひび・破れ・欠け",3],
+[16,"薬箱","一人が起き上がれない。","あなたの薬箱、または薬","",1],
+[16,"薬草","島の草で、効くものはあるか。","家にある植物","観葉植物・ハーブ・生姜・ねぎ",3],
+[16,"看病","食べられそうなものを作る。","具合が悪いとき口にするもの","お粥・チキンスープ・生姜湯・アイス",1],
+[17,"足跡","砂の上に、大きな跡があった。","地面についた跡","",1],
+[17,"武器がいる","素手では戦えない。","武器になりそうなもの","包丁・傘・箒・バット・工具",3],
+[17,"見張り","交代で、外を見る。","今夜あなたが見ている窓の外","",1],
+[18,"蓄えが尽きた","残りを全部出してみる。","冷蔵庫の中","",3],
+[18,"保存する","腐らないものだけが、明日を作る。","日持ちする食べもの","缶詰・乾物・漬物・瓶詰",1],
+[18,"水辺へ","食べ物は、水のそばにある。","水のある場所","川・海・池・水槽・シンク",1],
+[19,"探しに行く","一人が戻らない。","探しに行くとき持っていくもの","",1],
+[19,"目印","見つけてもらえる色を、身につける。","目印になる色","",3],
+[19,"見つけた","無事だった。","今日ほっとしたもの","",1],
+[20,"浜に流れ着いたもの","嵐のあと、知らないものが打ち上げられていた。","持ち主のわからないもの","拾ったもの・落とし物・古いもの",3],
+[20,"誰かが使っていたもの","これを使っていた人が、どこかにいる。","あなたより前から家にあるもの","",1],
+[20,"直す","壊れていても、直せば使える。","壊れたけれど、直して使っているもの","",1],
+[21,"譲る","分け前で、少し揉めた。","今日あなたが誰かに譲ったもの","席・順番・最後の一個",3],
+[21,"黙る","誰も悪くない。少し離れる。","あなたが一人になる場所","ベランダ・階段・車の中",1],
+[21,"仲直り","言葉より、渡すもの。","人にあげるとしたら、これ","",1],
+[22,"芽が出た","植えた種から、緑が出ている。","育っているもの","植物・子ども・ペット・パン生地・髪",3],
+[22,"世話","毎日見ないと、枯れる。","毎日世話しているもの","",1],
+[22,"収穫","少しだけ、実った。","今日あなたが手に入れたもの","",2],
+[23,"浮くもの","海の向こうへ行けるかもしれない。","水に浮きそうなもの","ペットボトル・板・発泡スチロール・浮き輪",3],
+[23,"束ねる","ばらばらでは沈む。","束ねられているもの","束・結び目・輪ゴム",1],
+[23,"帆","風を受けるものがいる。","大きな布","シーツ・カーテン・風呂敷・タオル",2],
+[24,"星","どっちへ行けばいい。","今夜の空","見えなくてもいい。曇りも夜景も、星のかわり",1],
+[24,"針","北を指すもの。","まっすぐなもの、指し示すもの","針・矢印・標識・時計の針",1],
+[24,"地図","それぞれの帰る場所を、地図に置く。","あなたの町の名前が写っているもの","",3],
+[25,"これだけは持っていく","全部は乗らない。ひとつだけ。","筏に積むもの、ひとつ","",3],
+[25,"置いていくもの","もう要らないものを、島に残す。","もう要らないもの","",1],
+[25,"水を積む","海の上には、水がない。","満たされた容器","",2],
+[26,"交換する","誰かからもらったものを、思い出す。","誰かからもらったもの","",3],
+[26,"渡すもの","この島の五人に、ひとつ渡すなら。","渡したいもの","",1],
+[26,"声のかわりに","うまく言えないとき、これを見せる。","言葉にできないとき、かわりに見せたいもの","",1],
+[27,"玄関","帰る場所には、入口がある。","あなたの家の玄関、または扉","",3],
+[27,"帰る場所","「帰る」と言うとき、思い浮かぶ場所。","あなたが帰る場所","",1],
+[27,"待っているもの","誰かが、何かが、待っている。","あなたを待っているもの","ペット・空の椅子・洗っていない皿",1],
+[28,"ごちそう","明日は発つ。今夜は食べよう。","あなたにとってのごちそう","",3],
+[28,"乾杯","手に持っているものを、上げる。","いま手に持っているもの","",3],
+[28,"空になった器","全部食べた。","空になった器","",1],
+[29,"水面","波が高い。今日は出られない。","今日あなたが見た水面","",1],
+[29,"天気を待つ","あと一日。","今日の天気がわかる一枚","",3],
+[29,"名前を残す","島の柱に、名前を彫る。","あなたの手書きの文字","",1],
+[30,"押し出す","せーの。","あなたの手","",3],
+[30,"振り返る","島が小さくなっていく。","いま後ろを振り返って見えるもの","",1],
+[30,"水平線","六人の「遠く」が、ようやくつながった。","あなたの、いちばん遠く","一日目と同じ問い",3]
+];
+
+/* ---------- 切り絵スプライト ---------- */
+YB.SKIN = ["#F3D2AC","#E5B187","#CD9265","#A76D45","#7C5233","#F8E0C6"];
+YB.HAIR = ["#2C2118","#4A3423","#7A4A22","#B8853C","#DCC48E","#8C3A2A","#3E4A5C","#6B5B7B","#A8A29B"];
+YB.CLOTH= ["#D9531E","#3F8B92","#62804A","#C7913C","#8A5A8F","#3E5C86","#B24B54","#4C7A6E","#D08A4E","#5E6B7A","#9C5B33","#417C63"];
+
+YB.rollAvatar = function(){
+  var r = function(n){ return Math.floor(Math.random()*n); };
+  return { sk:r(YB.SKIN.length), hc:r(YB.HAIR.length), hs:r(6), cl:r(YB.CLOTH.length), cs:r(3) };
+};
+
+YB.hairPath = function(hs){
+  switch(hs){
+    case 0: return '<path class="pt" d="M11,21 A11,11 0 0 1 33,21 L33,19 Q22,10.5 11,19 Z"/>';
+    case 1: return '<path class="pt" d="M10,23 A12,12 0 0 1 34,23 L34,32 L30.5,32 L30.5,21 Q22,15.5 13.5,21 L13.5,32 L10,32 Z"/>';
+    case 2: return '<path class="pt" d="M11,20 A11,11 0 0 1 33,20 L33,18 Q22,10 11,18 Z"/><path class="pt" d="M21,10.5 Q23.5,3.5 28.5,6 Q24,7.5 23,11.5 Z"/>';
+    case 3: return '<path class="pt" d="M9.5,23 A12.5,12.5 0 0 1 34.5,23 L34.5,40 L31,40 L31,22 Q22,15 13,22 L13,40 L9.5,40 Z"/>';
+    case 4: return '<path class="pt" d="M12.5,21 A10,10 0 0 1 31.5,21 L31.5,20 Q22,14.5 12.5,20 Z"/>';
+    default:return '<path class="pt" d="M11,21 A11,11 0 0 1 33,21 L33,19 Q22,10.5 11,19 Z"/><circle class="pt" cx="22" cy="7.5" r="4.2"/>';
+  }
+};
+YB.bodyPath = function(cs){
+  if(cs===0) return "M14.5,32 L29.5,32 L32.5,56 L11.5,56 Z";
+  if(cs===1) return "M13.5,32 L30.5,32 L30.5,56 L13.5,56 Z";
+  return "M14.5,32 L29.5,32 L34.5,56 L9.5,56 Z";
+};
+function shade(hex,f){
+  var n = parseInt(hex.slice(1),16);
+  var r = Math.round(((n>>16)&255)*f), g = Math.round(((n>>8)&255)*f), b = Math.round((n&255)*f);
+  return "rgb("+r+","+g+","+b+")";
+}
+YB.shade = shade;
+
+/* av: アバター / opt.me: 自分か / opt.seed: アニメ位相 */
+YB.figure = function(av, opt){
+  opt = opt || {};
+  var sk = YB.SKIN[av.sk], hc = YB.HAIR[av.hc], cl = YB.CLOTH[av.cl];
+  var cd = shade(cl,.72), s = (opt.seed||0);
+  var d = function(i){ return ' style="animation-delay:'+(-(s*0.37+i*0.6).toFixed(2))+'s"'; };
+  return '<svg class="fig" viewBox="0 0 44 76" role="img" aria-label="'+(opt.label||"島の人")+'">'+
+    '<ellipse cx="22" cy="73" rx="12" ry="2.6" fill="rgba(40,28,16,.16)"/>'+
+    '<g class="pt legL"'+d(1)+'><rect x="16.6" y="53" width="4.6" height="19" rx="2.3" fill="'+cd+'"/></g>'+
+    '<g class="pt legR"'+d(2)+'><rect x="22.8" y="53" width="4.6" height="19" rx="2.3" fill="'+cd+'"/></g>'+
+    '<g class="pt armL"'+d(3)+'><rect x="9.8" y="33" width="4.2" height="21" rx="2.1" fill="'+cl+'"/></g>'+
+    '<g class="pt armR"'+d(4)+'><rect x="30" y="33" width="4.2" height="21" rx="2.1" fill="'+cl+'"/></g>'+
+    '<g class="pt torso"'+d(0)+'><path d="'+YB.bodyPath(av.cs)+'" fill="'+cl+'"/></g>'+
+    '<g class="pt head"'+d(0)+'>'+
+      '<circle cx="22" cy="21" r="11" fill="'+sk+'"/>'+
+      '<g fill="'+hc+'">'+YB.hairPath(av.hs)+'</g>'+
+      '<circle cx="18.1" cy="22.4" r="1.55" fill="#2A2018"/>'+
+      '<circle cx="25.9" cy="22.4" r="1.55" fill="#2A2018"/>'+
+      '<circle cx="22" cy="26.2" r=".85" fill="rgba(42,32,24,.34)"/>'+
+    '</g>'+
+  '</svg>';
+};
+
+/* ---------- 背景（切り絵のマルチプレーン） ---------- */
+YB.planes = function(){
+  return {
+    sun:'<svg viewBox="0 0 760 120"><circle cx="586" cy="52" r="34" fill="var(--fire-l)" opacity=".9"/>'+
+        '<circle cx="586" cy="52" r="52" fill="var(--fire-l)" opacity=".16"/></svg>',
+    far:'<svg viewBox="0 0 760 90"><path d="M0,90 L58,52 L96,68 L140,34 L196,90 Z" fill="var(--far)"/>'+
+        '<path d="M566,90 L612,58 L648,74 L690,44 L738,90 Z" fill="var(--far)"/></svg>',
+    hill:'<svg viewBox="0 0 760 150"><path d="M-20,150 L96,44 L188,96 L272,22 L392,150 Z" fill="var(--hill)"/>'+
+        '<path d="M300,150 L420,60 L510,104 L600,36 L720,150 Z" fill="var(--hill-d)"/>'+
+        '<path d="M96,44 L128,68 L64,68 Z" fill="var(--hill-d)" opacity=".55"/></svg>',
+    sea:'<svg viewBox="0 0 760 130"><rect width="760" height="130" fill="var(--sea)"/>'+
+        '<path d="M0,26 q46,-11 92,0 t92,0 t92,0 t92,0 t92,0 t92,0 t92,0 t92,0 v10 H0Z" fill="var(--sea-d)" opacity=".5"/>'+
+        '<path d="M0,72 q52,-12 104,0 t104,0 t104,0 t104,0 t104,0 t104,0 t104,0 v12 H0Z" fill="var(--sea-d)" opacity=".38"/></svg>',
+    shore:'<svg viewBox="0 0 760 420"><path d="M0,44 q120,-30 250,-8 q140,24 270,2 q130,-22 240,6 V420 H0Z" fill="var(--sand)"/>'+
+        '<path d="M0,44 q120,-30 250,-8 q140,24 270,2 q130,-22 240,6 v12 q-120,-26 -240,-4 q-130,22 -270,-2 q-130,-22 -250,8Z" fill="var(--sand-l)"/>'+
+        '<ellipse cx="130" cy="150" rx="42" ry="9" fill="var(--sand-d)" opacity=".45"/>'+
+        '<ellipse cx="640" cy="196" rx="54" ry="11" fill="var(--sand-d)" opacity=".4"/></svg>'
+  };
+};
+
+/* ---------- 夜の島（切り絵・世界地図） ---------- */
+YB.island = function(W,H){
+  var seed=20260908;
+  function rnd(){ seed=(seed*1664525+1013904223)%4294967296; return seed/4294967296; }
+  var cx=W*0.5, cy=H*0.478;
+  var coast="M590,58 C826,70 1010,212 1082,428 C1148,628 1122,874 1036,1074 "+
+            "C942,1302 756,1480 556,1500 C354,1478 176,1334 108,1120 "+
+            "C40,904 62,646 152,446 C252,222 402,78 590,58 Z";
+  function ring(sc,fill,op){
+    return '<g transform="translate('+cx+','+cy+') scale('+sc+') translate('+(-cx)+','+(-cy)+')">'+
+      '<path d="'+coast+'" fill="'+fill+'"'+(op?' opacity="'+op+'"':"")+'/></g>';
+  }
+  function palm(x,y,s,flip){
+    var f=(flip?-s:s);
+    return '<g transform="translate('+x.toFixed(1)+','+y.toFixed(1)+') scale('+f.toFixed(2)+','+s.toFixed(2)+')">'+
+      '<path d="M-2,0 C-4,-20 -4,-38 -1,-56 L4,-56 C6,-38 5,-20 4,0 Z" fill="#1A130C"/>'+
+      '<path d="M2,-56 C-18,-68 -38,-63 -50,-49 C-31,-56 -13,-56 1,-49 Z" fill="#243A2C"/>'+
+      '<path d="M2,-56 C22,-69 44,-64 55,-49 C35,-57 16,-56 3,-48 Z" fill="#2C4835"/>'+
+      '<path d="M2,-57 C-10,-76 -3,-92 11,-99 C4,-83 4,-69 6,-56 Z" fill="#243A2C"/>'+
+      '<path d="M2,-56 C16,-74 36,-79 49,-74 C31,-69 13,-62 4,-51 Z" fill="#2C4835"/>'+
+      '<path d="M2,-56 C-14,-73 -34,-77 -46,-72 C-28,-68 -12,-61 -1,-51 Z" fill="#203327"/>'+
+      '</g>';
+  }
+  function bush(x,y,s){
+    return '<g transform="translate('+x.toFixed(1)+','+y.toFixed(1)+') scale('+s.toFixed(2)+')">'+
+      '<ellipse cx="0" cy="0" rx="30" ry="17" fill="#213A29"/>'+
+      '<ellipse cx="-13" cy="-8" rx="18" ry="12" fill="#27452F"/>'+
+      '<ellipse cx="12" cy="-6" rx="16" ry="11" fill="#1E3526"/></g>';
+  }
+  function rock(x,y,s){
+    return '<g transform="translate('+x.toFixed(1)+','+y.toFixed(1)+') scale('+s.toFixed(2)+')">'+
+      '<path d="M-20,4 L-10,-14 L7,-17 L21,-3 L16,6 Z" fill="#39454F"/>'+
+      '<path d="M-10,-14 L7,-17 L2,-6 Z" fill="#47535D"/></g>';
+  }
+  var o=[];
+  o.push('<svg class="isl" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" aria-hidden="true">');
+  o.push('<rect width="'+W+'" height="'+H+'" fill="#08121B"/>');
+  /* 沖の波 */
+  for(var i=0;i<9;i++){
+    var wy=90+i*175;
+    o.push('<path d="M0,'+wy+' q70,-9 140,0 t140,0 t140,0 t140,0 t140,0 t140,0 t140,0 t140,0" '+
+      'stroke="#12222E" stroke-width="3" fill="none" opacity="'+(0.5-i*0.02).toFixed(2)+'"/>');
+  }
+  o.push(ring(1.035,"#123041"));      /* 波打ち際のにじみ */
+  o.push(ring(1.0,"#2A3742"));        /* 砂浜 */
+  o.push(ring(0.965,"#333F49"));      /* 乾いた砂 */
+  o.push(ring(0.86,"#1F3328"));       /* 草地 */
+  o.push(ring(0.63,"#1A2C23"));       /* 林 */
+  /* 焚火の空き地 */
+  o.push('<ellipse cx="'+cx.toFixed(0)+'" cy="'+(H*0.46).toFixed(0)+'" rx="196" ry="164" fill="#36434D"/>');
+  o.push('<ellipse cx="'+cx.toFixed(0)+'" cy="'+(H*0.46).toFixed(0)+'" rx="196" ry="164" fill="none" stroke="#2A3742" stroke-width="6"/>');
+  /* 焚火を囲む丸太と石 */
+  var seats=[[-150,10],[-92,-108],[74,-118],[158,-6],[104,116],[-70,126]];
+  for(var k=0;k<seats.length;k++){
+    o.push('<g transform="translate('+(cx+seats[k][0])+','+(H*0.46+seats[k][1])+') rotate('+(k*57%360)+')">'+
+      '<rect x="-32" y="-7" width="64" height="14" rx="7" fill="#3B2C1E"/>'+
+      '<rect x="-32" y="-7" width="64" height="5" rx="2.5" fill="#4A3826"/></g>');
+  }
+  /* 木・茂み・岩を島の上に散らす */
+  var placed=[];
+  for(var t=0;t<74;t++){
+    var a=rnd()*Math.PI*2, rr=0.20+rnd()*0.68;
+    var x=cx+Math.cos(a)*rr*W*0.40, y=cy+Math.sin(a)*rr*H*0.41;
+    var fx=x-cx, fy=y-H*0.46;
+    if(Math.sqrt(fx*fx+fy*fy)<250) continue;              /* 空き地は空けておく */
+    var tooClose=false;
+    for(var q=0;q<placed.length;q++){
+      if(Math.abs(placed[q][0]-x)<66&&Math.abs(placed[q][1]-y)<58){ tooClose=true; break; }
+    }
+    if(tooClose) continue;
+    placed.push([x,y]);
+    var r2=rnd();
+    if(r2<0.5) o.push(palm(x,y,0.72+rnd()*0.5,rnd()<0.5));
+    else if(r2<0.82) o.push(bush(x,y,0.6+rnd()*0.55));
+    else o.push(rock(x,y,0.7+rnd()*0.7));
+  }
+  o.push('</svg>');
+  return o.join("");
+};
+
+YB.fireSVG = '<svg class="campfire" viewBox="0 0 54 62" aria-hidden="true">'+
+  '<path d="M8,54 L46,44" stroke="#7A5533" stroke-width="5" stroke-linecap="round"/>'+
+  '<path d="M10,44 L44,55" stroke="#63432A" stroke-width="5" stroke-linecap="round"/>'+
+  '<path class="flame" d="M27,6 C36,20 38,28 33,38 C30,44 24,44 21,38 C16,28 18,20 27,6Z" fill="var(--fire)"/>'+
+  '<path class="flame b" d="M27,18 C32,26 33,31 30,37 C28,41 25,41 23,37 C20,31 22,26 27,18Z" fill="var(--fire-l)"/>'+
+  '</svg>';
+</script>
+<script>
+(function(){
+"use strict";
+var BEATS = YB.BEATS, COL = document.getElementById("col"), MAXSEATS = 6, NEAR = 200;
+
+/* ---------- utils ---------- */
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+var LS = {
+  get:function(k,d){ try{ var v=localStorage.getItem("yoribi."+k); return v?JSON.parse(v):d; }catch(e){ return d; } },
+  set:function(k,v){ try{ localStorage.setItem("yoribi."+k,JSON.stringify(v)); }catch(e){} },
+  del:function(k){ try{ localStorage.removeItem("yoribi."+k); }catch(e){} }
+};
+function hhmm(t){ var d=new Date(t); return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
+function ago(t){
+  var m=Math.floor((Date.now()-t)/60000);
+  if(m<1) return "たった今"; if(m<60) return m+"分前";
+  var h=Math.floor(m/60); if(h<24) return h+"時間前";
+  return Math.floor(h/24)+"日前";
+}
+var toastT=null;
+function toast(msg){
+  var old=document.querySelector(".toast"); if(old) old.remove();
+  var n=document.createElement("div"); n.className="toast"; n.setAttribute("role","status"); n.textContent=msg;
+  document.body.appendChild(n); clearTimeout(toastT);
+  toastT=setTimeout(function(){ if(n.parentNode) n.remove(); },4200);
+}
+
+/* ---------- store (db、無ければ端末内) ---------- */
+var Store=(function(){
+  var db=null, subs=[], local=LS.get("local",{});
+  function saveLocal(){ LS.set("local",local); }
+  function emit(s){
+    if(s.kind==="doc"){ s.cb(local[s.path]||null); return; }
+    var pre=s.path+"/", out=[];
+    for(var p in local){ if(p.indexOf(pre)===0 && p.slice(pre.length).indexOf("/")<0){
+      out.push(Object.assign({_id:p.slice(pre.length)}, local[p])); } }
+    s.cb(out);
+  }
+  function notify(){ subs.forEach(emit); }
+  return {
+    init:function(){
+      if(!window.claude || !window.claude.use) return Promise.resolve(false);
+      return window.claude.use("db").then(function(d){ db=d; return !!db; })["catch"](function(){ return false; });
+    },
+    remote:function(){ return !!db; },
+    watchDoc:function(path,cb){
+      if(db) return db.doc(path).onSnapshot(function(s){ cb(s.exists?s.data():null); },function(){});
+      var s={kind:"doc",path:path,cb:cb}; subs.push(s); setTimeout(function(){emit(s);},0);
+      return function(){ var i=subs.indexOf(s); if(i>=0) subs.splice(i,1); };
+    },
+    watchCol:function(path,cb){
+      if(db) return db.collection(path).onSnapshot(function(s){
+        cb(s.docs.map(function(d){ return Object.assign({_id:d.id}, d.data()); })); },function(){});
+      var s={kind:"col",path:path,cb:cb}; subs.push(s); setTimeout(function(){emit(s);},0);
+      return function(){ var i=subs.indexOf(s); if(i>=0) subs.splice(i,1); };
+    },
+    set:function(path,body){
+      if(db) return db.doc(path).set(body);
+      local[path]=body; saveLocal(); notify(); return Promise.resolve();
+    },
+    update:function(path,body){
+      if(db) return db.doc(path).update(body)["catch"](function(){ return db.doc(path).set(body); });
+      local[path]=Object.assign({},local[path]||{},body); saveLocal(); notify(); return Promise.resolve();
+    },
+    del:function(path){
+      if(db) return db.doc(path)["delete"]();
+      delete local[path]; saveLocal(); notify(); return Promise.resolve();
+    }
+  };
+})();
+
+/* ---------- state ---------- */
+var ME=LS.get("me",null), SEATS=[], SHOTS=[], MUTTERS=[], ISLAND={};
+var HIDDEN=LS.get("hidden",[]), SEEN=LS.get("seen",{}), booted=false, sheetOpen=null;
+var seatsLoaded=false, restoring=false;
+var lastDaySig="", scrollMemo=0, firstPaint=true, mutterKnown=null;
+
+function settings(){ return LS.get("settings",{clock:"device",tz:"Asia/Tokyo"}); }
+function phase(){
+  var s=settings();
+  if(s.clock==="forceday") return "day";
+  if(s.clock==="forcenight") return "night";
+  var h;
+  try{
+    if(s.clock==="utc") h=new Date().getUTCHours();
+    else if(s.clock==="tz"&&s.tz) h=parseInt(new Intl.DateTimeFormat("en-GB",{hour:"2-digit",hour12:false,timeZone:s.tz}).format(new Date()),10);
+    else h=new Date().getHours();
+  }catch(e){ h=new Date().getHours(); }
+  return (h>=6&&h<18)?"day":"night";
+}
+function clockLabel(){
+  var s=settings();
+  if(s.clock==="forceday") return "昼で固定";
+  if(s.clock==="forcenight") return "夜で固定";
+  if(s.clock==="utc") return "UTC";
+  if(s.clock==="tz") return s.tz;
+  return "この端末の時間";
+}
+/* =======================================================================
+   開発中フラグ（DEV_SOLO）
+   本番リリース前に必ず外すこと。
+   通常仕様：集めビートは「異なる人」がn人ぶん写真を置くまで進まない。
+   開発中仕様：一人が n 枚置けば満ちたことにして先へ進める。
+   一人での通し確認のためだけの特別仕様であり、製品の設計ではない。
+   ======================================================================= */
+function devSolo(){ var v=LS.get("devsolo",null); return v===null?true:!!v; }
+function setDevSolo(v){ LS.set("devsolo",!!v); lastDaySig=""; render(); }
+
+function seatById(id){ for(var i=0;i<SEATS.length;i++) if(SEATS[i]._id===id) return SEATS[i]; return null; }
+function nameOf(id){ var s=seatById(id); return s?s.name:"いなくなった人"; }
+function visibleShots(){ return SHOTS.filter(function(s){ return HIDDEN.indexOf(s._id)<0 && s.img; }); }
+function postersOf(i){
+  var shots=visibleShots().filter(function(s){ return s.b===i; });
+  /* 開発中仕様：枚数で数える（一人でも進める）。本番は「異なる人の数」。 */
+  if(devSolo()) return shots.length;
+  var set={},n=0; shots.forEach(function(s){ if(!set[s.s]){set[s.s]=1;n++;} }); return n;
+}
+function unlockedBeat(){
+  var i=0; while(i<BEATS.length && postersOf(i)>=BEATS[i][5]) i++;
+  return Math.min(BEATS.length-1, Math.max(i, ISLAND.skipTo||0));
+}
+function dayOf(i){ return BEATS[i][0]; }
+
+/* ---------- backdrop ---------- */
+(function paintPlanes(){
+  var p=YB.planes();
+  document.getElementById("plSun").innerHTML=p.sun;
+  document.getElementById("plFar").innerHTML=p.far;
+  document.getElementById("plHill").innerHTML=p.hill;
+  document.getElementById("plSea").innerHTML=p.sea;
+  document.getElementById("plShore").innerHTML=p.shore;
+})();
+var PL={sun:.02,far:.06,hill:.13,sea:.24,shore:.42}, rafOn=false;
+function parallax(top){
+  document.getElementById("plSun").style.transform="translate3d(0,"+(-top*PL.sun)+"px,0)";
+  document.getElementById("plFar").style.transform="translate3d(0,"+(-top*PL.far)+"px,0)";
+  document.getElementById("plHill").style.transform="translate3d(0,"+(-top*PL.hill)+"px,0)";
+  document.getElementById("plSea").style.transform="translate3d(0,"+(-top*PL.sea)+"px,0)";
+  document.getElementById("plShore").style.transform="translate3d(0,"+(-top*PL.shore)+"px,0)";
+}
+
+/* ---------- photo ---------- */
+function pickPhoto(cb){
+  var inp=document.createElement("input"); inp.type="file"; inp.accept="image/*";
+  inp.style.display="none"; document.body.appendChild(inp);
+  inp.onchange=function(){ var f=inp.files&&inp.files[0]; inp.remove(); if(f) shrink(f,cb); };
+  inp.click();
+}
+function shrink(file,cb){
+  var img=new Image(), url=URL.createObjectURL(file);
+  img.onload=function(){
+    var tries=[[880,.72],[720,.66],[560,.58],[420,.5]], out=null;
+    for(var k=0;k<tries.length;k++){
+      var max=tries[k][0], q=tries[k][1];
+      var sc=Math.min(1,max/Math.max(img.width,img.height));
+      var w=Math.max(1,Math.round(img.width*sc)), h=Math.max(1,Math.round(img.height*sc));
+      var c=document.createElement("canvas"); c.width=w; c.height=h;
+      var g=c.getContext("2d"); g.fillStyle="#EFDCB4"; g.fillRect(0,0,w,h); g.drawImage(img,0,0,w,h);
+      out=c.toDataURL("image/jpeg",q);
+      if(out.length<150000) break;
+    }
+    URL.revokeObjectURL(url);
+    if(!out||out.length>210000){ toast("この写真は大きすぎた。別の一枚で試して。"); return; }
+    cb(out);
+  };
+  img.onerror=function(){ URL.revokeObjectURL(url); toast("この画像は読み込めなかった。別の写真で試して。"); };
+  img.src=url;
+}
+
+/* ---------- sheet ---------- */
+function closeSheet(){
+  var s=document.querySelector(".sheet"), c=document.querySelector(".scrim");
+  if(s) s.remove(); if(c) c.remove(); sheetOpen=null;
+  setTimeout(function(){ if(!sheetOpen&&booted) render(); },0);
+}
+function openSheet(title, buildBody, buildFoot, key){
+  closeSheet(); sheetOpen=key||title;
+  var scrim=document.createElement("div"); scrim.className="scrim"; scrim.onclick=closeSheet;
+  var sh=document.createElement("div"); sh.className="sheet"; sh.setAttribute("role","dialog");
+  sh.setAttribute("aria-modal","true"); sh.setAttribute("aria-label",title);
+  var head=document.createElement("div"); head.className="sh";
+  var h=document.createElement("h2"); h.textContent=title;
+  var x=document.createElement("button"); x.className="iconbtn"; x.textContent="✕";
+  x.setAttribute("aria-label","閉じる"); x.onclick=closeSheet;
+  head.appendChild(h); head.appendChild(x);
+  var body=document.createElement("div"); body.className="body";
+  buildBody(body);
+  sh.appendChild(head); sh.appendChild(body);
+  if(buildFoot){ var f=document.createElement("div"); f.className="foot"; buildFoot(f); sh.appendChild(f); }
+  document.body.appendChild(scrim); document.body.appendChild(sh);
+  var focusable=sh.querySelector("textarea,input,button.btn"); if(focusable) focusable.focus();
+  return sh;
+}
+document.addEventListener("keydown",function(e){ if(e.key==="Escape") closeSheet(); });
+
+/* ---------- header ---------- */
+function bar(){
+  var b=document.createElement("div"); b.className="bar";
+  var br=document.createElement("div"); br.className="brand"; br.textContent="YORIBI";
+  var ph=document.createElement("span"); ph.className="phase";
+  ph.textContent=(phase()==="day"?"昼 ／ 島":"夜 ／ 焚火")+"・"+SEATS.length+"/6席";
+  var sp=document.createElement("div"); sp.className="sp";
+  if(devSolo()){
+    var dv=document.createElement("button"); dv.className="devbadge"; dv.textContent="開発中";
+    dv.title="開発中仕様：一人でも枚数で先へ進める";
+    dv.setAttribute("aria-label","開発中仕様が有効。設定で切り替える");
+    dv.onclick=openSettings; b.appendChild(dv);
+  }
+  var ar=document.createElement("button"); ar.className="iconbtn"; ar.textContent="巻"; ar.title="島の記録";
+  ar.setAttribute("aria-label","島の記録"); ar.onclick=openArchive;
+  var st=document.createElement("button"); st.className="iconbtn"; st.textContent="⚙"; st.title="設定";
+  st.setAttribute("aria-label","設定"); st.onclick=openSettings;
+  b.appendChild(br); b.appendChild(ph); b.appendChild(sp); b.appendChild(ar); b.appendChild(st);
+  return b;
+}
+
+/* ---------- arrival ---------- */
+var rolled=null;
+function renderArrival(){
+  COL.innerHTML="";
+  var w=document.createElement("div"); w.className="arrive";
+  if(!rolled) rolled=YB.rollAvatar();
+  var full=SEATS.length>=MAXSEATS;
+  w.innerHTML=
+    '<h1>YORIBI</h1>'+
+    '<p class="sub">遠い六人が、ひとつの火に寄る。<br>あなたは名前のない浜に流れ着いた。</p>'+
+    '<div class="mecard">'+YB.figure(rolled,{seed:1,label:"あなたの姿"})+
+      '<div class="rows" style="flex:1;min-width:0">'+
+        '<div><label class="fl" for="nm">島で呼ばれる名前</label>'+
+        '<input type="text" id="nm" maxlength="12" placeholder="ふうた" autocomplete="off"></div>'+
+        '<p class="small">姿は流れ着いたときに決まる。性別はない。<br>本名や連絡先は書かないこと。</p>'+
+      '</div></div>'+
+    '<div class="act"><button class="btn ghost sm" id="reroll">姿を引き直す</button>'+
+      '<span class="note">'+SEATS.length+' / 6 席が埋まっている</span></div>'+
+    (full?'<div class="locked">この島の六席はもう埋まっている。別の島が編成されるのを待つことになる。</div>'
+        :'<button class="btn fire" id="go">島へ流れ着く</button>')+
+    '<p class="small">昼は生き延びるための課題を写真で進める。夜は焚火のそばで、ひとことだけ置いていく。'+
+    (Store.remote()?"":"<br><b>この端末だけの試用中。</b>他の人とは共有されない。")+'</p>';
+  COL.appendChild(w);
+  var re=w.querySelector("#reroll");
+  if(re) re.onclick=function(){ rolled=YB.rollAvatar(); renderArrival(); w.querySelector("#nm").value=""; };
+  var go=w.querySelector("#go");
+  if(go) go.onclick=function(){
+    var nm=(w.querySelector("#nm").value||"").trim();
+    if(!nm){ toast("名前を書いてから流れ着こう。"); w.querySelector("#nm").focus(); return; }
+    if(SEATS.length>=MAXSEATS){ toast("ちょうど六席が埋まったところだ。"); return; }
+    var id=uid(), idx=SEATS.length, a=(idx/MAXSEATS)*Math.PI*2-Math.PI/2;
+    var seat={name:nm.slice(0,12), av:rolled, x:0.5+Math.cos(a)*0.14, y:0.46+Math.sin(a)*0.13,
+      at:Date.now(), seen:Date.now()};
+    Store.set("seats/"+id,seat).then(function(){
+      ME={id:id,name:seat.name,av:rolled}; LS.set("me",ME); firstPaint=true; render();
+      toast("浜に流れ着いた。まわりを見てみよう。");
+    })["catch"](function(){ toast("流れ着けなかった。もう一度試して。"); });
+  };
+}
+
+/* ---------- day ---------- */
+function beatPanel(i,cur){
+  var b=BEATS[i], shots=visibleShots().filter(function(s){ return s.b===i; })
+    .sort(function(a,c){ return a.at-c.at; });
+  var got=postersOf(i), need=b[5], isCur=(i===cur);
+  var mine=shots.some(function(s){ return s.s===(ME&&ME.id); });
+  var p=document.createElement("section"); p.className="panel"+(isCur?" anim":"");
+  p.setAttribute("aria-label","DAY "+b[0]+" "+b[1]);
+  var pips=""; for(var k=0;k<need;k++) pips+='<span class="pip'+(k<got?" on":"")+'"></span>';
+  var scraps=shots.map(function(s){
+    return '<figure class="scrap"><img src="'+s.img+'" alt="'+esc(b[3])+'：'+esc(nameOf(s.s))+'の写真" loading="lazy">'+
+      (s.cap?'<figcaption class="cap">'+esc(s.cap)+'</figcaption>':"")+
+      '<span class="who">'+esc(nameOf(s.s))+'</span>'+
+      '<button class="flagbtn" data-flag="'+s._id+'" aria-label="この写真を通報">!</button></figure>';
+  }).join("");
+  p.innerHTML=
+    '<div class="daymark">DAY '+String(b[0]).padStart(2,"0")+' ／ '+String(i+1).padStart(2,"0")+'</div>'+
+    '<h2 class="beattitle">'+esc(b[1])+'</h2>'+
+    '<p class="narr">'+esc(b[2])+'</p>'+
+    '<div class="ask"><span class="lab">写真をひとつ</span>'+
+      '<p class="q">'+esc(b[3])+'</p>'+
+      (b[4]?'<p class="ex">'+esc(b[4])+'</p>':"")+
+      '<div class="need"><span class="pips">'+pips+'</span><span>'+got+' / '+need+
+        (devSolo()?'枚':'人ぶん')+(got>=need?"　満ちた":"")+'</span>'+
+        (devSolo()&&need>1?'<span class="devnote">開発中：一人で'+need+'枚でも可</span>':"")+
+        '</div></div>'+
+    (scraps?'<div class="strip">'+scraps+'</div>':"")+
+    '<div class="act" data-act="1"></div>';
+  var act=p.querySelector('[data-act]');
+  if(isCur){
+    if(phase()!=="day"){
+      var lk=document.createElement("div"); lk.className="locked";
+      lk.textContent="いまは夜。昼の課題は、あなたの朝が来てから。";
+      act.appendChild(lk);
+    }else{
+      var add=document.createElement("button"); add.className="btn fire";
+      add.textContent=mine?"もう一枚置く":"写真を置く";
+      add.onclick=function(){ composeShot(i); };
+      act.appendChild(add);
+      if(got>0&&got<need){
+        var sk=document.createElement("button"); sk.className="btn ghost sm";
+        sk.textContent="ここで閉じて先へ";
+        sk.onclick=function(){
+          if(!confirm("この課題を閉じて、次の場面へ進む。島の全員に影響する。よい？")) return;
+          Store.update("island/main",{skipTo:i+1}); toast("次の場面へ進んだ。");
+        };
+        act.appendChild(sk);
+      }
+    }
+    var cast=document.createElement("div"); cast.className="cast";
+    cast.setAttribute("aria-label","島の六人");
+    SEATS.forEach(function(s,n){ cast.innerHTML+=YB.figure(s.av,{seed:n+1,label:s.name}); });
+    p.insertBefore(cast,p.firstChild);
+  }
+  p.querySelectorAll("[data-flag]").forEach(function(btn){
+    btn.onclick=function(){ flag("shot",btn.getAttribute("data-flag")); };
+  });
+  return p;
+}
+function renderDay(){
+  var cur=unlockedBeat(), sig=cur+":"+visibleShots().length+":"+SEATS.length+":"+phase();
+  if(sig===lastDaySig && document.querySelector(".scroller")) return;
+  var sc=document.querySelector(".scroller"); if(sc) scrollMemo=sc.scrollTop;
+  lastDaySig=sig;
+  COL.innerHTML=""; COL.appendChild(bar());
+  var s=document.createElement("div"); s.className="scroller"; s.id="scroller";
+  s.setAttribute("tabindex","0"); s.setAttribute("aria-label","島の紙芝居");
+  for(var i=0;i<=cur;i++) s.appendChild(beatPanel(i,cur));
+  COL.appendChild(s);
+  s.addEventListener("scroll",function(){
+    if(rafOn) return; rafOn=true;
+    requestAnimationFrame(function(){ parallax(s.scrollTop); rafOn=false; });
+  },{passive:true});
+  requestAnimationFrame(function(){
+    if(firstPaint){ s.scrollTop=s.scrollHeight; firstPaint=false; }
+    else s.scrollTop=scrollMemo;
+    parallax(s.scrollTop);
+  });
+}
+function composeShot(i){
+  var b=BEATS[i];
+  pickPhoto(function(dataUrl){
+    openSheet(b[3],function(body){
+      body.innerHTML='<img src="'+dataUrl+'" alt="選んだ写真" style="width:100%;border:1px solid var(--edge)">'+
+        '<div><label class="fl" for="cap">ひとこと（任意）</label>'+
+        '<textarea id="cap" rows="2" maxlength="120" placeholder="書かなくてもいい"></textarea></div>'+
+        '<p class="small">島の六人だけが見る。位置情報や連絡先が写っていないか、置く前に確かめて。</p>';
+    },function(foot){
+      var sp=document.createElement("div"); sp.className="sp"; sp.style.flex="1";
+      var c=document.createElement("button"); c.className="btn ghost sm"; c.textContent="やめる"; c.onclick=closeSheet;
+      var ok=document.createElement("button"); ok.className="btn fire"; ok.textContent="島に置く";
+      ok.onclick=function(){
+        var cap=(document.getElementById("cap").value||"").trim().slice(0,120);
+        ok.disabled=true; ok.textContent="置いている…";
+        Store.set("shots/"+uid(),{b:i,s:ME.id,img:dataUrl,cap:cap,at:Date.now()}).then(function(){
+          closeSheet(); toast("島に置いた。");
+        })["catch"](function(){ ok.disabled=false; ok.textContent="島に置く"; toast("置けなかった。もう一度試して。"); });
+      };
+      foot.appendChild(sp); foot.appendChild(c); foot.appendChild(ok);
+    },"shot");
+  });
+}
+
+/* ---------- night: 島の世界 ---------- */
+var VIEW={W:1180,H:1560}, FIRE={x:.5,y:.46};
+var walkP={}, walkT={}, actorNodes={}, rafW=null, lastTs=0, vpEl=null, camOn=false;
+
+function dist(a,b){ var dx=(a.x-b.x)*VIEW.W, dy=(a.y-b.y)*VIEW.H; return Math.sqrt(dx*dx+dy*dy); }
+function posOf(id){ return walkP[id] || seatById(id) || {x:.5,y:.5}; }
+function clampIsland(x,y){
+  var cx=.5, cy=.478, rx=.418, ry=.428;
+  var dx=(x-cx)/rx, dy=(y-cy)/ry, r=Math.sqrt(dx*dx+dy*dy);
+  if(r>1){ x=cx+(dx/r)*rx; y=cy+(dy/r)*ry; }
+  var fx=(x-FIRE.x)*VIEW.W, fy=(y-FIRE.y)*VIEW.H, fd=Math.sqrt(fx*fx+fy*fy);
+  if(fd<74){ var a=fd?Math.atan2(fy,fx):0; x=FIRE.x+Math.cos(a)*74/VIEW.W; y=FIRE.y+Math.sin(a)*74/VIEW.H; }
+  return {x:x,y:y};
+}
+function isWalking(){
+  for(var k in walkT){ var p=walkP[k],t=walkT[k]; if(p&&t&&dist(p,t)>3) return true; }
+  return false;
+}
+function ensureLoop(){ if(rafW==null){ lastTs=performance.now(); rafW=requestAnimationFrame(tick); } }
+function placeActor(id){
+  var node=actorNodes[id], p=walkP[id]; if(!node||!p) return;
+  node.style.left=(p.x*VIEW.W)+"px"; node.style.top=(p.y*VIEW.H)+"px";
+  var fd=dist(p,FIRE), o=1-(fd-200)/560;
+  o=Math.max(.34,Math.min(1,o));
+  node.style.opacity=String(id===(ME&&ME.id)?Math.max(.85,o):o);
+}
+function tick(ts){
+  var dt=Math.min(.05,(ts-lastTs)/1000); lastTs=ts; var moving=false;
+  Object.keys(walkT).forEach(function(id){
+    var p=walkP[id], t=walkT[id], node=actorNodes[id]; if(!p||!t) return;
+    var dx=(t.x-p.x)*VIEW.W, dy=(t.y-p.y)*VIEW.H, d=Math.sqrt(dx*dx+dy*dy);
+    if(d<2.5){
+      if(p.x!==t.x||p.y!==t.y){
+        p.x=t.x; p.y=t.y; placeActor(id);
+        if(node) node.classList.remove("walking");
+        if(id===(ME&&ME.id)){ camOn=false; commitMove(p); }
+      }
+      return;
+    }
+    moving=true;
+    var step=Math.min(d,168*dt);
+    p.x+=(dx/d)*step/VIEW.W; p.y+=(dy/d)*step/VIEW.H;
+    if(node&&node.className.indexOf("walking")<0) node.className+=" walking";
+    placeActor(id);
+    if(id===(ME&&ME.id)&&camOn) follow(p);
+  });
+  rafW = moving ? requestAnimationFrame(tick) : null;
+}
+function follow(p){
+  if(!vpEl) return;
+  var tx=p.x*VIEW.W-vpEl.clientWidth/2, ty=p.y*VIEW.H-vpEl.clientHeight/2;
+  vpEl.scrollLeft+=(tx-vpEl.scrollLeft)*.16;
+  vpEl.scrollTop+=(ty-vpEl.scrollTop)*.16;
+}
+var moveTimer=null;
+function commitMove(p){
+  clearTimeout(moveTimer);
+  moveTimer=setTimeout(function(){
+    if(ME) Store.update("seats/"+ME.id,{x:p.x,y:p.y,seen:Date.now()});
+  },240);
+}
+/* 画面を離れると rAF が止まるので、歩きかけを目的地へ確定させる */
+document.addEventListener("visibilitychange",function(){
+  if(!document.hidden||!ME) return;
+  var p=walkP[ME.id], t=walkT[ME.id];
+  if(p&&t&&(p.x!==t.x||p.y!==t.y)){ p.x=t.x; p.y=t.y; commitMove(p); }
+});
+function moveTo(x,y){
+  if(!ME) return;
+  var c=clampIsland(x,y);
+  if(!walkP[ME.id]){ var m=seatById(ME.id); walkP[ME.id]={x:m?m.x:.5,y:m?m.y:.46}; }
+  walkT[ME.id]=c; camOn=true; ensureLoop();
+}
+function myCircle(){
+  if(!ME) return []; var me=posOf(ME.id);
+  return SEATS.filter(function(s){ return s._id!==ME.id && dist(posOf(s._id),me)<=NEAR; });
+}
+function circleOf(id){
+  var t=posOf(id);
+  return SEATS.filter(function(s){ return s._id!==id && dist(posOf(s._id),t)<=NEAR; });
+}
+function threadOf(id){
+  return MUTTERS.filter(function(m){
+    return HIDDEN.indexOf(m._id)<0 && (m.s===id || (m.c||[]).indexOf(id)>=0);
+  }).sort(function(a,b){ return a.at-b.at; });
+}
+function syncWalk(){
+  var live={};
+  SEATS.forEach(function(s){
+    live[s._id]=1;
+    if(!walkP[s._id]) walkP[s._id]={x:s.x,y:s.y};
+    if(s._id!==(ME&&ME.id)) walkT[s._id]={x:s.x,y:s.y};
+    else if(!walkT[s._id]) walkT[s._id]={x:s.x,y:s.y};
+  });
+  Object.keys(walkP).forEach(function(k){ if(!live[k]){ delete walkP[k]; delete walkT[k]; } });
+}
+function renderNight(){
+  if(!ME||!seatById(ME.id)) return;
+  syncWalk();
+  COL.innerHTML=""; COL.appendChild(bar()); parallax(0);
+  actorNodes={};
+  var wrap=document.createElement("div"); wrap.className="nightwrap";
+
+  var vp=document.createElement("div"); vp.className="viewport"; vp.tabIndex=0;
+  vp.setAttribute("aria-label","夜の島。押している間そこへ歩く。矢印キーでも動く。");
+  var world=document.createElement("div"); world.className="world";
+  world.style.width=VIEW.W+"px"; world.style.height=VIEW.H+"px";
+  world.innerHTML=YB.island(VIEW.W,VIEW.H);
+
+  var fl=document.createElement("div"); fl.className="firelight";
+  fl.style.left=(FIRE.x*VIEW.W)+"px"; fl.style.top=(FIRE.y*VIEW.H)+"px";
+  world.appendChild(fl);
+  var cf=document.createElement("div");
+  cf.style.cssText="position:absolute;z-index:3;pointer-events:none";
+  cf.style.left=(FIRE.x*VIEW.W)+"px"; cf.style.top=(FIRE.y*VIEW.H)+"px";
+  cf.innerHTML=YB.fireSVG; world.appendChild(cf);
+
+  var me=seatById(ME&&ME.id);
+  SEATS.forEach(function(s,n){
+    var a=document.createElement("button"); a.className="actor"+(s._id===(ME&&ME.id)?" me":"");
+    if(me&&s._id!==me._id&&dist(posOf(s._id),posOf(me._id))<=NEAR) a.className+=" near";
+    a.setAttribute("aria-label",s.name+"の火のそばを開く");
+    var last=MUTTERS.filter(function(m){ return m.s===s._id && HIDDEN.indexOf(m._id)<0; })
+      .sort(function(p,q){ return q.at-p.at; })[0];
+    a.innerHTML=(last?'<span class="bub">'+esc(last.t.slice(0,40))+'</span>':"")+
+      YB.figure(s.av,{seed:n+1,label:s.name})+
+      (s._id===(ME&&ME.id)?'<span class="ring"></span>':"")+
+      '<span class="nmtag">'+esc(s.name)+'</span>';
+    a.onclick=function(ev){ ev.stopPropagation(); openThread(s._id); };
+    world.appendChild(a); actorNodes[s._id]=a; placeActor(s._id);
+  });
+  vp.appendChild(world); wrap.appendChild(vp); vpEl=vp;
+
+  /* 押している間はそこを目指して歩き続け、離したらその場で立ち止まる。 */
+  var holding=false, markEl=null, keyHeld={};
+  function worldPt(e){
+    var r=world.getBoundingClientRect();
+    return clampIsland((e.clientX-r.left)/VIEW.W,(e.clientY-r.top)/VIEW.H);
+  }
+  function showMark(c){
+    if(!markEl){ markEl=document.createElement("div"); markEl.className="mark"; world.appendChild(markEl); }
+    markEl.style.left=(c.x*VIEW.W)+"px"; markEl.style.top=(c.y*VIEW.H)+"px";
+  }
+  function hideMark(){ if(markEl&&markEl.parentNode) markEl.remove(); markEl=null; }
+  function halt(){
+    var p=walkP[ME&&ME.id]; if(!p) return;
+    walkT[ME.id]={x:p.x,y:p.y}; camOn=false;
+    var node=actorNodes[ME.id]; if(node) node.classList.remove("walking");
+    commitMove(p);
+  }
+  vp.addEventListener("pointerdown",function(e){
+    if(e.target&&e.target.closest&&e.target.closest(".actor")) return;
+    e.preventDefault(); holding=true;
+    try{ vp.setPointerCapture(e.pointerId); }catch(err){}
+    var c=worldPt(e); showMark(c); moveTo(c.x,c.y);
+  });
+  vp.addEventListener("pointermove",function(e){
+    if(!holding) return;
+    e.preventDefault();
+    var c=worldPt(e); showMark(c); moveTo(c.x,c.y);
+  });
+  function release(){ if(!holding) return; holding=false; hideMark(); halt(); }
+  vp.addEventListener("pointerup",release);
+  vp.addEventListener("pointercancel",release);
+  vp.addEventListener("lostpointercapture",release);
+  vp.addEventListener("keydown",function(e){
+    var d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+    if(!d) return; e.preventDefault(); keyHeld[e.key]=1;
+    var p=posOf(ME&&ME.id); moveTo(p.x+d[0]*.05,p.y+d[1]*.045);
+  });
+  vp.addEventListener("keyup",function(e){
+    if(!keyHeld[e.key]) return; delete keyHeld[e.key];
+    for(var k in keyHeld) return;
+    halt();
+  });
+
+  var near=myCircle(), fd=dist(posOf(ME&&ME.id),FIRE);
+  var nb=document.createElement("div"); nb.className="nightbar";
+  if(near.length){
+    nb.innerHTML='<span class="chip on">近くにいる</span>'+
+      near.map(function(s){ return '<span class="chip">'+esc(s.name)+'</span>'; }).join("");
+  }else{
+    nb.innerHTML='<span class="chip">'+(fd>600?"火から遠い。ここには誰の声も届かない。":"いまは一人で火を見ている")+'</span>';
+  }
+  wrap.appendChild(nb);
+
+  var hint=document.createElement("p"); hint.className="hint";
+  hint.textContent=near.length>=2
+    ? "この輪はひとつのスレッドになる。"
+    : "押している間、そこへ向かって歩く。離すとその場で止まる。";
+  wrap.appendChild(hint);
+
+  var act=document.createElement("div"); act.className="act";
+  act.style.cssText="justify-content:center;margin-top:10px;padding:0 16px";
+  var say=document.createElement("button"); say.className="btn fire"; say.textContent="ひとこと置く";
+  say.onclick=function(){ openThread(ME.id); }; act.appendChild(say);
+  var arch=document.createElement("button"); arch.className="btn ghost sm"; arch.textContent="昼の記録";
+  arch.onclick=openArchive; act.appendChild(arch);
+  wrap.appendChild(act);
+
+  var sl=document.createElement("div"); sl.className="seatlist";
+  SEATS.forEach(function(s){
+    if(s._id===(ME&&ME.id)) return;
+    var b=document.createElement("button"); b.className="chip"; b.textContent=s.name+"のとなりへ";
+    b.onclick=function(){
+      var t=posOf(s._id), a=Math.atan2(t.y-FIRE.y,t.x-FIRE.x);
+      moveTo(t.x+Math.cos(a+1.1)*.055,t.y+Math.sin(a+1.1)*.05);
+    };
+    sl.appendChild(b);
+  });
+  wrap.appendChild(sl);
+
+  var note=document.createElement("p"); note.className="hint"; note.style.marginTop="14px";
+  note.textContent="席を立たないかぎり、あなたはここに座り続ける。急いで返さなくていい。一晩にひとことで足りる。";
+  wrap.appendChild(note);
+  COL.appendChild(wrap);
+
+  requestAnimationFrame(function(){
+    var p=posOf(ME&&ME.id);
+    vp.scrollLeft=p.x*VIEW.W-vp.clientWidth/2;
+    vp.scrollTop=p.y*VIEW.H-vp.clientHeight/2;
+  });
+  if(isWalking()) ensureLoop();
+}
+function openThread(id){
+  var target=seatById(id); if(!target) return;
+  var canWrite = !!ME && (id===ME.id || dist(posOf(id),posOf(ME.id))<=NEAR);
+  var ring=[target].concat(circleOf(id));
+  var title = id===(ME&&ME.id) ? "あなたの火のそば"
+    : (ring.length>=3 ? ring.map(function(s){return s.name;}).join("・")+"の火のそば" : target.name+"の火のそば");
+  openSheet(title,function(body){
+    var ms=threadOf(id);
+    if(ring.length>1){
+      var c=document.createElement("div"); c.className="circlebar"; c.style.marginTop="0";
+      c.innerHTML=ring.map(function(s){ return '<span class="chip'+(s._id===(ME&&ME.id)?" on":"")+'">'+esc(s.name)+'</span>'; }).join("");
+      body.appendChild(c);
+    }
+    if(!ms.length){
+      var e=document.createElement("p"); e.className="small"; e.textContent="まだ何も置かれていない。";
+      body.appendChild(e);
+    }
+    ms.forEach(function(m){
+      var s=seatById(m.s);
+      var row=document.createElement("div"); row.className="mut";
+      row.innerHTML='<div class="av">'+(s?YB.figure(s.av,{seed:2,label:s.name}):"")+'</div>'+
+        '<div class="bd"><div class="nm"><b>'+esc(nameOf(m.s))+'</b>'+
+        '<span class="tm">'+hhmm(m.at)+' ・ '+ago(m.at)+'</span></div>'+
+        '<p class="tx">'+esc(m.t)+'</p></div>'+
+        '<button class="fg" data-flag="'+m._id+'" aria-label="このひとことを通報">通報</button>';
+      row.querySelector("[data-flag]").onclick=function(){ flag("mutter",m._id); closeSheet(); };
+      body.appendChild(row);
+    });
+    SEEN[id]=Date.now(); LS.set("seen",SEEN);
+  },function(foot){
+    if(!canWrite){
+      var n=document.createElement("p"); n.className="small"; n.style.flex="1";
+      n.textContent="遠くから聞こえてはいる。書き込むには、この人のそばまで歩いていく。";
+      foot.appendChild(n);
+      var go=document.createElement("button"); go.className="btn sm"; go.textContent="そばへ歩く";
+      go.onclick=function(){
+        var t=posOf(id), a=Math.atan2(t.y-FIRE.y,t.x-FIRE.x);
+        moveTo(t.x+Math.cos(a+1.1)*.055,t.y+Math.sin(a+1.1)*.05);
+        closeSheet(); toast("歩いていく。");
+      };
+      foot.appendChild(go); return;
+    }
+    var ta=document.createElement("textarea"); ta.rows=2; ta.maxLength=140;
+    ta.placeholder="今日のことを、ひとことだけ"; ta.setAttribute("aria-label","ひとこと");
+    var b=document.createElement("button"); b.className="btn fire sm"; b.textContent="置く";
+    b.onclick=function(){
+      var t=(ta.value||"").trim(); if(!t) return;
+      var c=myCircle().map(function(s){ return s._id; });
+      if(id!==ME.id && c.indexOf(id)<0) c.push(id);
+      b.disabled=true;
+      Store.set("mutters/"+uid(),{s:ME.id,t:t.slice(0,140),at:Date.now(),c:c}).then(function(){
+        closeSheet(); toast("火のそばに置いた。");
+      })["catch"](function(){ b.disabled=false; toast("置けなかった。もう一度試して。"); });
+    };
+    foot.appendChild(ta); foot.appendChild(b);
+  },"thread:"+id);
+}
+
+/* ---------- archive ---------- */
+function openArchive(){
+  openSheet("島の記録",function(body){
+    var cur=unlockedBeat(), maxDay=dayOf(cur), any=false;
+    for(var d=1;d<=maxDay;d++){
+      (function(day){
+        var idx=[]; for(var i=0;i<BEATS.length;i++) if(BEATS[i][0]===day&&i<=cur) idx.push(i);
+        if(!idx.length) return;
+        var pics=visibleShots().filter(function(s){ return idx.indexOf(s.b)>=0; }).sort(function(a,b){ return a.at-b.at; });
+        any=true;
+        var row=document.createElement("button"); row.className="dayrow";
+        row.innerHTML='<span class="n">DAY '+String(day).padStart(2,"0")+'</span>'+
+          '<span class="th">'+pics.slice(0,6).map(function(p){
+            return '<img src="'+p.img+'" alt="">'; }).join("")+'</span>'+
+          '<span class="small">'+pics.length+'枚</span>';
+        row.onclick=function(){ openDay(day); };
+        body.appendChild(row);
+      })(d);
+    }
+    if(!any){ var e=document.createElement("p"); e.className="small";
+      e.textContent="まだ一枚も置かれていない。"; body.appendChild(e); }
+  },null,"archive");
+}
+function openDay(day){
+  var cur=unlockedBeat(), idx=[];
+  for(var i=0;i<BEATS.length;i++) if(BEATS[i][0]===day&&i<=cur) idx.push(i);
+  openSheet("DAY "+String(day).padStart(2,"0")+" の物語",function(body){
+    idx.forEach(function(i){
+      var b=BEATS[i], pics=visibleShots().filter(function(s){ return s.b===i; }).sort(function(a,c){ return a.at-c.at; });
+      var sec=document.createElement("div");
+      sec.innerHTML='<h3 style="font-size:18px;line-height:1.5">'+esc(b[1])+'</h3>'+
+        '<p class="narr" style="font-size:15px;margin-top:6px">'+esc(b[2])+'</p>'+
+        '<p class="small" style="margin-top:4px">'+esc(b[3])+'</p>'+
+        (pics.length?'<div class="strip" style="margin-top:8px">'+pics.map(function(p){
+          return '<figure class="scrap"><img src="'+p.img+'" alt="'+esc(b[3])+'">'+
+            (p.cap?'<figcaption class="cap">'+esc(p.cap)+'</figcaption>':"")+
+            '<span class="who">'+esc(nameOf(p.s))+'</span></figure>'; }).join("")+'</div>'
+          :'<p class="small" style="margin-top:6px">この場面の写真はまだない。</p>');
+      body.appendChild(sec);
+    });
+  },function(foot){
+    var sp=document.createElement("div"); sp.style.flex="1";
+    var lk=document.createElement("button"); lk.className="btn ghost sm"; lk.textContent="リンクをコピー";
+    lk.onclick=function(){
+      try{ navigator.clipboard.writeText(location.href); toast("この島のリンクをコピーした。"); }
+      catch(e){ toast("コピーできなかった。アドレスバーからコピーして。"); }
+    };
+    var dl=document.createElement("button"); dl.className="btn sm"; dl.textContent="この日を書き出す";
+    dl.onclick=function(){ exportDay(day,idx,dl); };
+    foot.appendChild(sp); foot.appendChild(lk); foot.appendChild(dl);
+  },"day:"+day);
+}
+function exportDay(day,idx,btn){
+  if(!window.claude||!window.claude.use){ toast("この画面からは書き出せない。"); return; }
+  btn.disabled=true; btn.textContent="用意中…";
+  window.claude.use("downloads").then(function(dl){
+    if(!dl){ btn.disabled=false; btn.textContent="この日を書き出す"; toast("この画面からは書き出せない。"); return; }
+    var parts=['<!doctype html><meta charset="utf-8"><title>YORIBI DAY '+day+'</title>',
+      '<style>body{margin:0;background:#EFE0C2;color:#33261C;font-family:serif;padding:32px 20px}',
+      'main{max-width:640px;margin:0 auto}h1{letter-spacing:.2em;font-size:20px}',
+      'h2{font-size:18px;margin:34px 0 6px}p{line-height:1.9}',
+      'figure{margin:14px 0}img{width:100%;max-width:340px;border:8px solid #F6EAD2;box-shadow:2px 3px 0 rgba(0,0,0,.15)}',
+      'figcaption{font-size:13px;color:#5C4A3A;margin-top:6px}</style><main>',
+      '<h1>YORIBI ／ DAY '+day+'</h1>'];
+    idx.forEach(function(i){
+      var b=BEATS[i], pics=visibleShots().filter(function(s){ return s.b===i; }).sort(function(a,c){ return a.at-c.at; });
+      parts.push('<h2>'+esc(b[1])+'</h2><p>'+esc(b[2])+'</p>');
+      pics.forEach(function(p){
+        parts.push('<figure><img src="'+p.img+'" alt="'+esc(b[3])+'"><figcaption>'+
+          esc(b[3])+' ／ '+esc(nameOf(p.s))+(p.cap?'　「'+esc(p.cap)+'」':"")+'</figcaption></figure>');
+      });
+    });
+    parts.push('</main>');
+    return dl.save({filename:"yoribi-day"+String(day).padStart(2,"0")+".html",data:parts.join("")});
+  }).then(function(){ btn.disabled=false; btn.textContent="この日を書き出す"; })
+  ["catch"](function(e){
+    btn.disabled=false; btn.textContent="この日を書き出す";
+    if(e&&e.code==="declined") return;
+    toast("書き出せなかった。");
+  });
+}
+
+/* ---------- settings / safety ---------- */
+var ZONES=["Asia/Tokyo","Asia/Seoul","Asia/Kolkata","Europe/London","Europe/Berlin",
+  "Africa/Nairobi","America/Sao_Paulo","America/New_York","America/Los_Angeles","Pacific/Auckland"];
+function openSettings(){
+  openSheet("設定",function(body){
+    var s=settings();
+    var opts=[["device","この端末の時間"],["utc","UTC"],["tz","選んだ時間帯"],
+      ["forceday","昼で固定（確認用）"],["forcenight","夜で固定（確認用）"]];
+    body.innerHTML='<div><label class="fl" for="ck">昼夜の判定に使う時間</label>'+
+      '<select id="ck">'+opts.map(function(o){
+        return '<option value="'+o[0]+'"'+(s.clock===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select></div>'+
+      '<div id="tzw"'+(s.clock==="tz"?"":' class="hide"')+'><label class="fl" for="tz">時間帯</label>'+
+      '<select id="tz">'+ZONES.map(function(z){
+        return '<option value="'+z+'"'+(s.tz===z?" selected":"")+'>'+z+'</option>'; }).join("")+'</select></div>'+
+      '<p class="small">朝6:00から夕方18:00までが昼、それ以外が夜。いまは<b>'+clockLabel()+'</b>で判定していて、'+
+      (phase()==="day"?"昼":"夜")+'。</p>'+
+      '<hr style="border:0;border-top:1px solid var(--edge)">'+
+      '<div class="devbox"><label class="fl" for="dv">開発中の特別仕様</label>'+
+      '<label style="display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.7">'+
+      '<input type="checkbox" id="dv" style="width:auto;margin-top:3px"'+(devSolo()?" checked":"")+'>'+
+      '<span>一人でも、必要枚数を置けば次の場面へ進む。<br>'+
+      '<b>本番の仕様ではない。公開前に必ず外すこと。</b><br>'+
+      '本来は「異なる六人のうち何人が置いたか」で判定する。</span></label></div>'+
+      '<p class="small">この島は'+(Store.remote()?"六人で共有されている。":"この端末の中だけにある。")+
+      ' 焚火の言葉と写真は島の外へ出ない。'+
+      '<br>危ないと感じたら、写真やひとことの「通報」で運営に届く。理由を島の誰にも見せずに島を出られる。</p>';
+    var dv=body.querySelector("#dv");
+    if(dv) dv.onchange=function(){ setDevSolo(dv.checked); toast(dv.checked?"開発中仕様：一人でも進める。":"本番仕様：六人のうち必要人数が必要。"); };
+    var ck=body.querySelector("#ck"), tz=body.querySelector("#tz");
+    ck.onchange=function(){
+      body.querySelector("#tzw").className=(ck.value==="tz"?"":"hide");
+      LS.set("settings",{clock:ck.value,tz:tz.value}); lastDaySig=""; render();
+      var lab=body.querySelector("p.small"); if(lab) lab.innerHTML='朝6:00から夕方18:00までが昼、それ以外が夜。いまは<b>'+clockLabel()+'</b>で判定していて、'+(phase()==="day"?"昼":"夜")+'。';
+    };
+    tz.onchange=function(){ LS.set("settings",{clock:ck.value,tz:tz.value}); lastDaySig=""; render(); };
+  },function(foot){
+    var sp=document.createElement("div"); sp.style.flex="1";
+    var lv=document.createElement("button"); lv.className="btn ghost sm"; lv.textContent="島を出る";
+    lv.onclick=function(){
+      if(!confirm("島を出る。理由は誰にも表示されない。置いた写真とひとことは島に残る。よい？")) return;
+      Store.del("seats/"+ME.id).then(function(){
+        LS.del("me"); ME=null; rolled=null; firstPaint=true; closeSheet(); render();
+        toast("島を出た。");
+      });
+    };
+    foot.appendChild(sp); foot.appendChild(lv);
+  },"settings");
+}
+function flag(kind,ref){
+  if(!confirm("これを通報する。あなたの画面からはすぐに消える。よい？")) return;
+  HIDDEN.push(ref); LS.set("hidden",HIDDEN);
+  Store.set("flags/"+uid(),{kind:kind,ref:ref,by:ME?ME.id:"?",at:Date.now()});
+  lastDaySig=""; render(); toast("通報した。あなたの画面からは消えている。");
+}
+
+/* ---------- render ---------- */
+function render(){
+  if(!booted) return;
+  document.documentElement.setAttribute("data-scene",phase());
+  if(!ME){ lastDaySig=""; renderArrival(); return; }
+  if(!seatsLoaded){
+    if(!COL.firstChild){
+      COL.innerHTML='<div class="arrive"><p class="sub">島に戻っている…</p></div>';
+    }
+    return;
+  }
+  if(!seatById(ME.id)){
+    /* 席の記録だけが失われた場合は、同じ姿と名前で座り直す */
+    if(SEATS.length<MAXSEATS){
+      if(restoring) return;
+      restoring=true;
+      var idx=SEATS.length, a=(idx/MAXSEATS)*Math.PI*2-Math.PI/2;
+      Store.set("seats/"+ME.id,{name:ME.name,av:ME.av,x:0.5+Math.cos(a)*0.14,y:0.46+Math.sin(a)*0.13,
+        at:Date.now(),seen:Date.now()})["catch"](function(){})
+        .then(function(){ restoring=false; });
+      return;
+    }
+    LS.del("me"); ME=null; lastDaySig=""; renderArrival(); return;
+  }
+  if(phase()==="day") renderDay();
+  else { lastDaySig=""; if(!isWalking()) renderNight(); }
+}
+function notifyNew(list){
+  if(mutterKnown===null){ mutterKnown={}; list.forEach(function(m){ mutterKnown[m._id]=1; }); return; }
+  var me=seatById(ME&&ME.id); if(!me) { list.forEach(function(m){ mutterKnown[m._id]=1; }); return; }
+  var near=myCircle().map(function(s){ return s._id; });
+  list.forEach(function(m){
+    if(mutterKnown[m._id]) return; mutterKnown[m._id]=1;
+    if(m.s===me._id) return;
+    if(Date.now()-m.at>120000) return;
+    if(near.indexOf(m.s)>=0 || (m.c||[]).indexOf(me._id)>=0){
+      toast(nameOf(m.s)+"が、すぐ近くで何か言った。");
+    }
+  });
+}
+
+/* ---------- boot ---------- */
+Store.init().then(function(){
+  Store.watchDoc("island/main",function(d){ ISLAND=d||{}; lastDaySig=""; render(); });
+  Store.watchCol("seats",function(list){
+    SEATS=list.sort(function(a,b){ return (a.at||0)-(b.at||0); }).slice(0,MAXSEATS);
+    seatsLoaded=true; lastDaySig=""; render();
+  });
+  Store.watchCol("shots",function(list){ SHOTS=list; render(); });
+  Store.watchCol("mutters",function(list){
+    MUTTERS=list; notifyNew(list);
+    if(ME&&seatById(ME.id)&&phase()==="night"&&!sheetOpen&&!isWalking()) renderNight();
+  });
+  booted=true; render();
+  if(ME) Store.update("seats/"+ME.id,{seen:Date.now()});
+  setInterval(function(){
+    var was=document.documentElement.getAttribute("data-scene");
+    if(was!==phase()){ lastDaySig=""; firstPaint=true; render(); }
+  },30000);
+});
+})();
+</script>

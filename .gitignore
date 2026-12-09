@@ -1,0 +1,27 @@
+# dependencies / build
+node_modules/
+dist/
+.wrangler/
+*.local
+*.tsbuildinfo
+.vite/
+
+# Playwright / capture temporaries
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+.capture-tmp/
+
+# Claude Code
+.claude/worktrees/
+.claude/settings.local.json
+
+# logs
+*.log
+npm-debug.log*
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini

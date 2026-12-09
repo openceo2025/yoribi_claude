@@ -1,0 +1,21 @@
+{
+  "note": "beats は、その写真が答えとして置かれても自然な（あるいは面白くずれている）ビート。開発用シミュレータの仲間が写真を選ぶときに使う。",
+  "photos": [
+    { "file": "cherry-tomatoes.jpg", "ja": "畑のミニトマト。青い実と赤い実", "beats": ["B07", "B28", "B64"] },
+    { "file": "trunk-harvest.jpg", "ja": "車の荷台に積んだ野菜と袋", "beats": ["B07", "B21", "B66"] },
+    { "file": "sweet-potatoes.jpg", "ja": "床いっぱいに並べた紫いも", "beats": ["B07", "B53", "B66"] },
+    { "file": "broccoli.jpg", "ja": "葉のあいだに育つブロッコリー", "beats": ["B07", "B47", "B64"] },
+    { "file": "tomato-field.jpg", "ja": "トマトの畝と赤い実", "beats": ["B28", "B47", "B65"] },
+    { "file": "seedling-pots.jpg", "ja": "ポットに植えた苗", "beats": ["B30", "B47", "B64"] },
+    { "file": "field-seedlings.jpg", "ja": "畑のマルチに植えた苗", "beats": ["B30", "B49", "B64"] },
+    { "file": "two-rabbits.jpg", "ja": "すのこの上の二匹のうさぎ", "beats": ["B64", "B65", "B81"] },
+    { "file": "white-rabbit.jpg", "ja": "小屋の中の白いうさぎ", "beats": ["B65", "B81"] },
+    { "file": "room.jpg", "ja": "はしごのある小さな部屋", "beats": ["B10", "B39", "B80"] },
+    { "file": "fuji-from-air.jpg", "ja": "飛行機から見た富士山の火口", "beats": ["B01", "B16", "B90"] },
+    { "file": "night-bridge.jpg", "ja": "夜の石橋と水面", "beats": ["B42", "B54", "B85"] },
+    { "file": "teruteru-bozu.jpg", "ja": "窓辺のてるてる坊主", "beats": ["B01", "B86"] },
+    { "file": "crane-truck.jpg", "ja": "荷物を積んだクレーンつきトラック", "beats": ["B21", "B33"] },
+    { "file": "shift-knob.jpg", "ja": "展示されていたシフトノブ", "beats": ["B03", "B50"] },
+    { "file": "shogi.jpg", "ja": "机の上の将棋盤", "beats": ["B57", "B76"] }
+  ]
+}
