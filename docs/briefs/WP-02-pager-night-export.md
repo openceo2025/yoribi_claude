@@ -42,7 +42,7 @@ YORIBI の二つの手つきを、エンジンの機能として成立させる�
 - `renderFrame(state, t)` で、任意の時刻を 1 枚描く。
 - ブラウザの中で：canvas の `captureStream` と MediaRecorder で録画（1080×1920）。
 - 道具の側で：時刻を 1/30 秒ずつ進めて連番の PNG を撮り、ffmpeg で mp4 にする。決定的な経路。`npm run capture -- --frames 30 --seconds 6 ...`
-- 書き出しのときだけ、文字を Canvas に描けるようにする最小の TextBlock（日本語の折り返しは `Intl.Segmenter` と基本的な禁則）。
+- TextBlock：場面の中の紙の帯や札に載せる文字を Canvas に描く Node。**表示にも書き出しにも使う**（文字は絵の一部として層と一緒に動く）。日本語の折り返しは `Intl.Segmenter` と基本的な禁則。フォントの読み込みを待ってから描く。
 
 ## 見本画面
 
