@@ -63,9 +63,16 @@
 
 ## コマンド
 
-WP-00 が用意して、この節を確定させる。予定：
-
-- `npm run check` … 型検査、lint、単体テスト
-- `npm run dev` … 開発サーバ（5173）
-- `npm run build`
-- `npm run capture -- --route <path> --name <name> --out review/<WP> [--viewport mobile|desktop] [--video 秒] [--query "..."]`
+- `npm ci` … 依存を入れる（ブラウザはダウンロードしない。Playwright 1.59.1 用の Chromium 1217 はこの PC にキャッシュ済み）
+- `npm run check` … 型検査（`tsc`）→ lint（ESLint と Prettier の確認）→ 単体テスト（Vitest）
+- `npm run format` … Prettier で整形
+- `npm run dev` … 開発サーバ（5173、`strictPort`）。別のポートは `YORIBI_PORT=5174 npm run dev`
+- `npm run build` … `apps/web/dist` に出力
+- `npm run extract-beats` … `legacy/yoribi.html` から `packages/scenario/src/beats.generated.ts` を作り直す（手で編集しない）
+- `npm run capture -- --route <path> --name <name> --out review/<WP> [--viewport mobile|desktop] [--wait ms] [--video 秒] [--query "t=1200&seed=7"] [--port 5173]`
+  - `mobile` は 390×844・DPR 2・タッチあり、`desktop` は 1280×800。既定は `mobile`。
+  - dev サーバが動いていなければ自分で起動し、終わったら止める。ポートは `--port` か `YORIBI_PORT`。そのポートで YORIBI 以外のサーバが動いていたら止まる。
+  - `--video` で `<name>.mp4` と、1 秒おきのコマを並べた `<name>-contact.png` も出す。
+  - コンソールのエラー、`pageerror`、読み込みの失敗、外部への通信があれば終了コード 1。
+  - Git Bash は `/lab/x` のような引数をファイルのパスに書き換える。`MSYS_NO_PATHCONV=1 npm run capture -- ...` とするか、先頭の `/` を省く（`--route lab/x`）。書き換えられた形は capture が戻すが、頼らない。
+- 実験画面：`apps/web/src/lab/<名前>.tsx`（または `<名前>/index.tsx`）に React コンポーネントを default export で置くと、`/lab/<名前>` で開ける。一覧は `/lab`。ルーターの定義は編集しない。
