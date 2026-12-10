@@ -36,7 +36,7 @@ import { washi, type WashiOptions } from './washi.ts';
 // 部品の種類
 
 export type HairStyle = 'puff' | 'tuft' | 'bowl' | 'crop' | 'bun' | 'hood';
-export type BodyStyle = 'pear' | 'bean' | 'bell' | 'long' | 'poncho';
+export type BodyStyle = 'pear' | 'jacket' | 'bell' | 'long' | 'poncho' | 'robe';
 export type ItemKind = 'scarf' | 'bag' | 'hat' | 'leaf' | 'none';
 
 export interface Look {
@@ -132,14 +132,23 @@ interface BodyDef {
   h: number;
   bulge: number;
   hem: number;
+  /** 裾の位置（腰の骨から。大きいほど丈が長い） */
+  hemY: number;
 }
 
 const BODY: Record<BodyStyle, BodyDef> = {
-  pear: { top: 82, bottom: 132, h: 118, bulge: 0.12, hem: 0.06 },
-  bean: { top: 96, bottom: 112, h: 120, bulge: 0.2, hem: 0.08 },
-  bell: { top: 74, bottom: 148, h: 116, bulge: 0.02, hem: 0.1 },
-  long: { top: 84, bottom: 120, h: 140, bulge: 0.1, hem: 0.05 },
-  poncho: { top: 120, bottom: 142, h: 112, bulge: -0.04, hem: 0.12 },
+  // 洋梨：下がふくらむ、膝上丈
+  pear: { top: 80, bottom: 134, h: 120, bulge: 0.14, hem: 0.06, hemY: 8 },
+  // 丈の短い上着：脚がよく見える、四角に近い豆形
+  jacket: { top: 104, bottom: 112, h: 100, bulge: 0.16, hem: 0.04, hemY: -12 },
+  // 釣鐘：肩が細く裾が広い
+  bell: { top: 66, bottom: 156, h: 120, bulge: -0.02, hem: 0.12, hemY: 10 },
+  // 長い羽織：足首まで
+  long: { top: 92, bottom: 118, h: 150, bulge: 0.06, hem: 0.04, hemY: 38 },
+  // ポンチョ：肩から大きく広がる、短め
+  poncho: { top: 118, bottom: 176, h: 108, bulge: -0.08, hem: 0.16, hemY: -2 },
+  // ゆったりした長衣：ふくらんだ豆形で、すねまで
+  robe: { top: 90, bottom: 124, h: 140, bulge: 0.24, hem: 0.08, hemY: 26 },
 };
 
 // ---------------------------------------------------------------------------
@@ -213,7 +222,7 @@ export function figureDef(o: FigureOptions): RigDef {
   // 自分のキャラは、縁の白（台紙）が太い
   const mount = {};
   const skinM = (s: number, extra: Partial<WashiOptions> = {}) =>
-    paper({ fill: L.skin, rough: 4.2, rim: 3.4, seed: s, ...mount, ...extra });
+    paper({ fill: L.skin, rough: 5, rim: 2.4, seed: s, ...mount, ...extra });
   const hairDef = HAIR[L.hair.style];
   const bodyDef = BODY[L.clothes.style];
   const face = hairDef.face ?? { rx: HEAD.rx - 2, ry: HEAD.ry };
@@ -229,7 +238,7 @@ export function figureDef(o: FigureOptions): RigDef {
   const nose = oval(6, 4.4, 0, 0, 14);
   const arm = strip(0, 0, 0, 56, 22, 31);
   const leg = strip(0, 0, 0, 40, 34, 32);
-  const torso = body(bodyDef.top, bodyDef.bottom, bodyDef.h, 10, {
+  const torso = body(bodyDef.top, bodyDef.bottom, bodyDef.h, bodyDef.hemY, {
     bulge: bodyDef.bulge,
     hem: bodyDef.hem,
   });
@@ -244,49 +253,49 @@ export function figureDef(o: FigureOptions): RigDef {
       name: 'legL',
       bone: 'legL',
       path: leg,
-      material: paper({ fill: legColor, rough: 4, rim: 3.2, seed: sd('legL'), ...mount }),
+      material: paper({ fill: legColor, rough: 4.5, rim: 1.8, seed: sd('legL'), ...mount }),
       z: -2,
     },
     {
       name: 'legR',
       bone: 'legR',
       path: leg,
-      material: paper({ fill: legColor, rough: 4, rim: 3.2, seed: sd('legR'), ...mount }),
+      material: paper({ fill: legColor, rough: 4.5, rim: 1.8, seed: sd('legR'), ...mount }),
       z: -2,
     },
     {
       name: 'armL',
       bone: 'armL',
       path: arm,
-      material: paper({ fill: limb, rough: 4, rim: 3.2, seed: sd('armL'), ...mount }),
+      material: paper({ fill: limb, rough: 4.5, rim: 1.8, seed: sd('armL'), ...mount }),
       z: 1,
     },
     {
       name: 'armR',
       bone: 'armR',
       path: arm,
-      material: paper({ fill: limb, rough: 4, rim: 3.2, seed: sd('armR'), ...mount }),
+      material: paper({ fill: limb, rough: 4.5, rim: 1.8, seed: sd('armR'), ...mount }),
       z: 1,
     },
     {
       name: 'torso',
       bone: 'torso',
       path: torso,
-      material: paper({ fill: cloth, rough: 6, rim: 5, seed: sd('torso'), ...mount }),
+      material: paper({ fill: cloth, rough: 7, rim: 3.4, seed: sd('torso'), ...mount }),
       z: 0,
     },
     {
       name: 'hair',
       bone: 'neck',
       path: hairPath,
-      material: paper({ fill: L.hair.color, rough: 6, rim: 4.6, seed: sd('hair'), ...mount }),
+      material: paper({ fill: L.hair.color, rough: 7, rim: 3.4, seed: sd('hair'), ...mount }),
       z: 2,
     },
     {
       name: 'hairBack',
       bone: 'neck',
       path: backPath,
-      material: paper({ fill: L.hair.color, rough: 6, rim: 4.6, seed: sd('hairBack'), ...mount }),
+      material: paper({ fill: L.hair.color, rough: 7, rim: 3.4, seed: sd('hairBack'), ...mount }),
       z: 2,
       visible: false,
     },
@@ -366,10 +375,10 @@ export function figureDef(o: FigureOptions): RigDef {
         ...p,
         name: `${p.name}Mount`,
         material: paper({
-          fill: '#fffaf0',
-          fiber: '#fffdf6',
-          rough: 7,
-          rim: 11,
+          fill: '#f7eedb',
+          fiber: '#f6ecd6',
+          rough: 8,
+          rim: 12,
           mottle: 0.3,
           fibers: 0.2,
           seed: sd(`${p.name}Mount`),
@@ -393,11 +402,7 @@ export function figureDef(o: FigureOptions): RigDef {
 }
 
 /** 持ち物（部品の数には数えない）。ソケットに付ける Node の形と素材 */
-export function itemParts(
-  look: Look,
-  seed: number,
-  paper: (o: WashiOptions) => Material = washi,
-): {
+export interface ItemPart {
   socket: string;
   path: ReturnType<typeof oval>;
   material: Material;
@@ -405,10 +410,46 @@ export function itemParts(
   y?: number;
   rotation?: number;
   z?: number;
-}[] {
+}
+
+export function itemParts(
+  look: Look,
+  seed: number,
+  paper: (o: WashiOptions) => Material = washi,
+): ItemPart[] {
+  const m = (s: string, fill = look.item.color, extra: Partial<WashiOptions> = {}) =>
+    paper({ fill, rough: 4.5, rim: 2.4, seed: hash(seed, s), ...extra });
+  const own = look.self
+    ? [
+        // 自分の印：手首に紐で結んだ小さな札
+        {
+          socket: 'handL',
+          path: strip(0, -2, -10, 44, 3.2, 3.2),
+          material: m('string', '#c8463c', { noRim: true, mottle: 0, fibers: 0 }),
+          z: 3,
+        },
+        {
+          socket: 'handL',
+          path: fromPoints(
+            Array.from({ length: 24 }, (_, i) => {
+              const a = (i / 24) * Math.PI * 2;
+              return [-12 + Math.cos(a) * 17, 60 + Math.sin(a) * 21] as Pt;
+            }),
+          ),
+          material: m('tag', '#f6ecd4', { rough: 3, rim: 1.6 }),
+          rotation: 0.2,
+          z: 3,
+        },
+      ]
+    : [];
+  return [...own, ...itemsOf(look, m)];
+}
+
+function itemsOf(
+  look: Look,
+  m: (s: string, fill?: string, extra?: Partial<WashiOptions>) => Material,
+): ItemPart[] {
   const c = look.item.color;
-  const m = (s: string, fill = c, extra: Partial<WashiOptions> = {}) =>
-    paper({ fill, rough: 4.5, rim: 3.6, seed: hash(seed, s), ...extra });
   switch (look.item.kind) {
     case 'scarf':
       return [
@@ -524,15 +565,15 @@ export function createFigure(o: FigureOptions): Rig {
 
 /** 座る：腰を落とし、脚を前へ投げ出す（正面から見ると、裾の下から短く出る） */
 const SIT_LEGS = {
-  legL: { angle: 52, sy: 0.72 },
-  legR: { angle: -52, sy: 0.72 },
+  legL: { angle: 74, sy: 0.92 },
+  legR: { angle: -74, sy: 0.92 },
 };
 const SIT_ORDER = { legL: 1, legR: 1 };
 
 function sitWith(p: Pose): Pose {
   return {
-    root: { y: 34, ...(p.root ?? {}) },
-    bones: { ...SIT_LEGS, torso: { sy: 0.95 }, ...(p.bones ?? {}) },
+    root: { y: 40, ...(p.root ?? {}) },
+    bones: { ...SIT_LEGS, torso: { sy: 0.88, sx: 1.06 }, ...(p.bones ?? {}) },
     order: { ...SIT_ORDER, ...(p.order ?? {}) },
     ...(p.show ? { show: p.show } : {}),
   };
@@ -630,6 +671,37 @@ export const POSES = {
     bones: { armL: 60, armR: -60, neck: -4 },
     show: { eyeL: false, eyeR: false, eyeLh: true, eyeRh: true },
   } as Pose,
+  /** 一人ずつ違う立ち方（キャラ表と、とくに役のない場面に） */
+  standAs: (i: number): Pose =>
+    [
+      // 片手を腰に、頭を右へかしげる
+      {
+        root: { angle: 3 },
+        bones: { armL: 48, armR: -14, neck: -9, legL: 9, legR: -2, look: { x: -4 } },
+      },
+      // 両手を下に寄せ、頭を大きくかしげる
+      {
+        root: { angle: -3 },
+        bones: { armL: -12, armR: 12, neck: 12, legR: -10, look: { x: 5, y: 3 } },
+      },
+      // 片手を少し上げて、こちらを見る
+      { root: { angle: 2 }, bones: { armR: -72, armL: 16, neck: -6, legL: 8 } },
+      // 腕を前で組むように寄せ、斜めを見る
+      {
+        root: { angle: -2 },
+        bones: { armL: -34, armR: 34, neck: 5, legL: 6, legR: -6, look: { x: 8 } },
+      },
+      // 片足に重心、手を胸の前へ
+      {
+        root: { angle: -4 },
+        bones: { armR: 100, armL: 20, neck: 9, legL: 10, look: { x: 6, y: 5 } },
+      },
+      // 遠くを見る（頭を上げ、横を見る）
+      {
+        root: { angle: 2.5 },
+        bones: { armL: 8, armR: -30, neck: -11, legR: -9, look: { x: -9, y: -5 } },
+      },
+    ][i % 6] as Pose,
   /** 見る向き（目と鼻を寄せる） */
   look: (x: number, y = 0): Pose => ({ bones: { look: { x, y } } }),
 };

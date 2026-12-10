@@ -76,9 +76,10 @@ function edgesOf(path: PaperPath, seed: number, rough: number, rim: number) {
   let e = m.get(key);
   if (!e) {
     e = {
-      rim: tornEdge(path, { seed, roughness: rough, offset: rim }),
-      feather: tornEdge(path, { seed: seed + 7, roughness: rough * 1.25, offset: rim * 1.7 }),
-      body: tornEdge(path, { seed: seed + 3, roughness: rough * 0.5, offset: -rim * 0.15 }),
+      // 縁の白は場所ごとに太さが大きく変わる（途切れる所、太くけば立つ所）
+      rim: tornEdge(path, { seed, roughness: rough * 1.7, offset: rim * 0.75 }),
+      feather: tornEdge(path, { seed: seed + 7, roughness: rough * 1.9, offset: rim * 1.2 }),
+      body: tornEdge(path, { seed: seed + 3, roughness: rough * 0.75, offset: -rim * 0.05 }),
     };
     m.set(key, e);
   }
@@ -135,12 +136,12 @@ function renderSheet(
 
   if (!o.noRim) {
     // 毛羽（外のふわっとした繊維）
-    g.globalAlpha = 0.4;
+    g.globalAlpha = 0.22;
     g.fillStyle = fiber;
     tracePath(g, e.feather);
     g.fill('evenodd');
     // 縁の白（ところどころ太い）
-    g.globalAlpha = 0.92;
+    g.globalAlpha = 0.88;
     tracePath(g, e.rim);
     g.fill('evenodd');
     // 外へ出る毛（短い繊維）

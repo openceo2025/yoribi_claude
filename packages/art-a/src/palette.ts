@@ -5,7 +5,7 @@ export const WASHI = {
   /** 生成り（いちばん明るい紙。帯、札、繊維の色） */
   kinari: '#f6eedb',
   /** 繊維（ちぎり縁の白） */
-  fiber: '#fbf6ea',
+  fiber: '#f4ead2',
   /** 鳥の子（帯の紙の地） */
   torinoko: '#f1e2c2',
   /** 墨（文字。真っ黒にしない） */

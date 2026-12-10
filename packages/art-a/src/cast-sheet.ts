@@ -65,7 +65,7 @@ export function buildCastSheet(stage: Stage, seed: number): TextBlock[] {
     });
     stand.set({ x: cx - 105, y: base, scaleX: 1.12, scaleY: 1.12 });
     stand.timeOffset = i * 397;
-    stand.play(POSES.lean(i % 2 === 0 ? 1 : -1, 0.8 + (i % 3) * 0.2), { at: 0 });
+    stand.play(POSES.standAs(i), { at: 0 });
     figs.add(stand);
     const sit: Rig = createFigure({ look, seed: hash(seed, look.name), name: `${look.name}-sit` });
     sit.set({ x: cx + 125, y: base - 10, scaleX: 1.12, scaleY: 1.12 });

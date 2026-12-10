@@ -15,7 +15,7 @@ export const CAST: readonly Look[] = [
     name: 'ルカ',
     skin: '#f1cdaa',
     hair: { style: 'tuft', color: '#c2642c' },
-    clothes: { style: 'bean', color: '#33598a' }, // 藍
+    clothes: { style: 'jacket', color: '#33598a' }, // 藍
     item: { kind: 'bag', color: '#a8794c' },
   },
   {
@@ -44,7 +44,7 @@ export const CAST: readonly Look[] = [
     name: 'Noor',
     skin: '#8c5a3b',
     hair: { style: 'hood', color: '#8aa64e' }, // 抹茶の頭巾
-    clothes: { style: 'bean', color: '#8a72b4' }, // 藤
+    clothes: { style: 'robe', color: '#8a72b4' }, // 藤
     item: { kind: 'none', color: '#000000' },
   },
 ];
