@@ -77,7 +77,7 @@
   - dev サーバが動いていなければ自分で起動し、終わったら止める。ポートは `--port` か `YORIBI_PORT`。そのポートで YORIBI 以外のサーバが動いていたら止まる。
   - `--video` で `<name>.mp4` と、1 秒おきのコマを並べた `<name>-contact.png` も出す。
   - コンソールのエラー、`pageerror`、読み込みの失敗、外部への通信があれば終了コード 1。
-  - Git Bash は `/lab/x` のような引数をファイルのパスに書き換える。`MSYS_NO_PATHCONV=1 npm run capture -- ...` とするか、先頭の `/` を省く（`--route lab/x`）。書き換えられた形は capture が戻すが、頼らない。
+  - Git Bash は `/lab/x` のような引数をファイルのパスに書き換える。`MSYS_NO_PATHCONV=1 npm run capture -- ...` とするか、先頭の `/` を省く（`--route lab/x`）。書き換えられた形は capture が戻すが、頼らない。`MSYS_NO_PATHCONV=1` を付けたときは、`--out` を `/c/Users/...` の形で渡さない（ドライブ直下の `c` というフォルダに書かれてしまう）。リポジトリからの相対パスか、`C:/Users/...` の形で渡す。
 - `node tools/capture/gesture.ts --out review/WP-02` … `/lab/pager` に本物の入力（タッチ・マウス・ホイール・キー）を送ってめくりを確かめ、`gesture.txt` を書く。
 - `node tools/capture/pager-offsets.ts --out review/WP-02` … めくりの途中の層ごとの縦位置の表（`flick-offsets.txt`）。
 - 実験画面：`apps/web/src/lab/<名前>.tsx`（または `<名前>/index.tsx`）に React コンポーネントを default export で置くと、`/lab/<名前>` で開ける。一覧は `/lab`。ルーターの定義は編集しない。見本画面は URL の指定を `apps/web/src/labkit.ts` の `labQuery()` で読み、`runLab()` で走らせる（`location.search` を直接読まない）。
