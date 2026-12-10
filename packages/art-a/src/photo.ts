@@ -15,8 +15,8 @@ import { sheetFor, washiEdges, type WashiOptions } from './washi.ts';
 
 const RIM: WashiOptions = {
   fill: '#f8f1e2',
-  rough: 7,
-  rim: 6,
+  rough: 10,
+  rim: 10,
   mottle: 0.4,
   fibers: 0.4,
 };

@@ -58,9 +58,10 @@ export interface DayContext {
 }
 
 const SLOT = {
-  empty: { x: 345, y: 1045, w: 262, h: 345, rot: -0.04 },
-  amara: { x: 640, y: 1000, w: 345, h: 262, rot: 0.03 },
-  luka: { x: 922, y: 1050, w: 262, h: 345, rot: -0.025 },
+  // 3 つの枠は同じ大きさ・同じ作り（ちぎった紙片）。1 枚ずつ離して、少し傾ける
+  empty: { x: 348, y: 1050, w: 266, h: 310, rot: -0.06 },
+  amara: { x: 643, y: 1030, w: 266, h: 310, rot: 0.05 },
+  luka: { x: 935, y: 1055, w: 266, h: 310, rot: -0.035 },
 };
 
 const shape = (path: PaperPath, o: WashiOptions, name: string) => new Shape(path, washi(o), name);
@@ -384,9 +385,9 @@ function palm(
 }
 
 /** 打ち寄せる波：白い紙の帯が、3 コマ打ちで寄せては返す */
-function waves(seed: number, line: Pt[]): Group {
+function waves(seed: number, line: [number, number, number?][]): Group {
   const g = new Group('waves');
-  line.forEach(([x, y], i) => {
+  line.forEach(([x, y, rot], i) => {
     const w = shape(
       lumpy(150 + (i % 2) * 40, 14, seed + 100 + i, 0.05),
       { fill: DAY.foam, rough: 6, rim: 4, seed: seed + 100 + i, mottle: 0.3 },
@@ -400,7 +401,7 @@ function waves(seed: number, line: Pt[]): Group {
       n.y = y + u * 9;
       n.opacity = 0.7 + 0.3 * u;
     });
-    w.rotation = 0.12;
+    w.rotation = rot ?? 0.04;
     g.add(w);
   });
   return g;
@@ -409,43 +410,48 @@ function waves(seed: number, line: Pt[]): Group {
 /** 空の枠：何も載っていない生成りの紙。ここに写真を置ける */
 function emptySlot(seed: number, w: number, h: number): Group {
   const g = new Group('empty-slot');
+  // 写真と同じ形の、空の台紙（ちぎった生成りの紙）
+  const sheet = smoothClosed(
+    [
+      [-w / 2, -h / 2],
+      [w / 2, -h / 2 + 3],
+      [w / 2 + 2, h / 2],
+      [-w / 2 + 2, h / 2 - 2],
+    ],
+    8,
+  );
+  g.add(shape(sheet, { fill: '#f7efde', rough: 9, rim: 9, seed, mottle: 0.5 }, 'blank'));
+  // 写真が入る所：一段くすんだ紙を、写真の窓と同じ大きさで
   g.add(
     shape(
       smoothClosed(
         [
-          [-w / 2, -h / 2],
-          [w / 2, -h / 2 + 4],
-          [w / 2 + 3, h / 2],
-          [-w / 2 + 2, h / 2 - 3],
+          [-w / 2 + 22, -h / 2 + 22],
+          [w / 2 - 22, -h / 2 + 24],
+          [w / 2 - 20, h / 2 - 22],
+          [-w / 2 + 20, h / 2 - 24],
         ],
         8,
       ),
-      { fill: '#f9f2e3', rough: 8, rim: 6, seed, mottle: 0.6 },
-      'blank',
-    ),
-  );
-  // 写真を置く場所の、やわらかい凹み（薄い色の紙を一回り小さく）
-  g.add(
-    shape(
-      oval(w * 0.36, h * 0.36, 0, -10, 40),
-      { fill: '#efe3cb', rough: 8, rim: 0.1, seed: seed + 1, mottle: 0.6 },
+      { fill: '#e6d8bd', rough: 6, rim: 3, seed: seed + 1, mottle: 0.7, fiber: '#f3e9d4' },
       'hollow',
     ),
   );
   const t = g.add(new TextBlock('ここに置ける', STYLE.small, { anchorX: 0.5, anchorY: 0.5 }));
-  t.set({ y: -10 });
+  t.set({ y: h / 2 - 54 });
   return g;
 }
 
 // ---------------------------------------------------------------------------
 // 場面 1
 
+// 浜の線：左奥から右手前へ、大きく斜めにうねる
 const SHORE1: Pt[] = [
-  [-160, 1190],
-  [220, 1250],
-  [600, 1300],
-  [880, 1370],
-  [1240, 1460],
+  [-160, 1100],
+  [200, 1180],
+  [520, 1330],
+  [820, 1420],
+  [1240, 1580],
 ];
 
 function sandBelow(line: Pt[], bottom: number): PaperPath {
@@ -543,7 +549,7 @@ function page1(ctx: DayContext): Plane[] {
         'rock1',
       ),
     )
-    .set({ x: 1030, y: 1440 });
+    .set({ x: 420, y: 1330, rotation: 0.3 });
   mid
     .add(
       shape(
@@ -552,7 +558,7 @@ function page1(ctx: DayContext): Plane[] {
         'rock2',
       ),
     )
-    .set({ x: 960, y: 1480 });
+    .set({ x: 500, y: 1360 });
   // 流木（右手前寄り）
   mid
     .add(
@@ -617,9 +623,9 @@ function page1(ctx: DayContext): Plane[] {
   const wv = new Plane('p0:waves', { depth: 0.34 });
   wv.add(
     waves(seed, [
-      [330, 1218],
-      [700, 1290],
-      [980, 1356],
+      [300, 1205, 0.3],
+      [690, 1360, 0.3],
+      [1000, 1470, 0.36],
     ]),
   );
 
@@ -654,10 +660,10 @@ function page1(ctx: DayContext): Plane[] {
   line.add(amara, luka);
   line
     .add(nameTag('Amara', seed + 42))
-    .set({ x: SLOT.amara.x + 90, y: SLOT.amara.y + 150, rotation: -0.05 });
+    .set({ x: SLOT.amara.x + 70, y: SLOT.amara.y + 178, rotation: -0.05 });
   line
     .add(nameTag('ルカ', seed + 43))
-    .set({ x: SLOT.luka.x + 50, y: SLOT.luka.y + 190, rotation: 0.06 });
+    .set({ x: SLOT.luka.x + 60, y: SLOT.luka.y + 178, rotation: 0.06 });
   // 空の枠
   const empty = line.add(emptySlot(seed + 44, SLOT.empty.w, SLOT.empty.h));
   empty.set({ x: SLOT.empty.x, y: SLOT.empty.y, rotation: SLOT.empty.rot });
@@ -694,7 +700,7 @@ function page1(ctx: DayContext): Plane[] {
   fly.add(futa);
   // 置いたあとの名前の札
   const fname = nameTag('ふうた', seed + 51);
-  fname.set({ x: SLOT.empty.x - 60, y: SLOT.empty.y + 195, rotation: -0.06 });
+  fname.set({ x: SLOT.empty.x - 50, y: SLOT.empty.y + 178, rotation: -0.06 });
   fname.animate((n, t) => {
     const e = ctx.placeElapsed(t);
     n.visible = e !== null && e >= PLACE.flyEnd;
@@ -705,12 +711,12 @@ function page1(ctx: DayContext): Plane[] {
   const chars = new Plane('p0:chars', { depth: 0.6 });
   const figs = cast(ctx.seed);
   const [amaraF, lukaF, futaF, mateoF, soyonF, noorF] = figs as [Rig, Rig, Rig, Rig, Rig, Rig];
-  place(noorF, 760, 1430, 0.8, 0);
-  place(mateoF, 978, 1505, 0.8, 1);
-  place(amaraF, 545, 1740, 1.36, 2);
-  place(soyonF, 935, 1840, 1.3, 3);
-  place(futaF, 300, 1880, 1.5, 4);
-  place(lukaF, 770, 1990, 1.52, 5);
+  place(noorF, 735, 1395, 0.64, 0);
+  place(mateoF, 905, 1445, 0.68, 1);
+  place(amaraF, 520, 1790, 1.62, 2);
+  place(soyonF, 960, 1880, 1.55, 3);
+  place(futaF, 250, 1950, 1.8, 4);
+  place(lukaF, 745, 2050, 1.82, 5);
   // 拾ったもの（貝）と手のひらの実
   mateoF
     .socket('handR')
@@ -799,16 +805,16 @@ function frontPlane(name: string, seed: number, top: Pt[]): Plane {
   front
     .add(
       shape(
-        frond(420, 70, (-60 * Math.PI) / 180, 0.25, seed + 2, 6),
+        frond(640, 120, (-58 * Math.PI) / 180, 0.3, seed + 2, 7),
         { fill: DAY.leaf, rough: 7, rim: 5, seed: seed + 2 },
         'leaf1',
       ),
     )
-    .set({ x: -40, y: 2230 });
+    .set({ x: -70, y: 2290 });
   front
     .add(
       shape(
-        frond(300, 54, (-35 * Math.PI) / 180, 0.2, seed + 3, 5),
+        frond(470, 84, (-28 * Math.PI) / 180, 0.22, seed + 3, 6),
         { fill: DAY.frondDark, rough: 6, rim: 4, seed: seed + 3 },
         'leaf2',
       ),
@@ -818,12 +824,29 @@ function frontPlane(name: string, seed: number, top: Pt[]): Plane {
   front
     .add(
       shape(
-        frond(260, 40, (-115 * Math.PI) / 180, -0.15, seed + 4, 5),
+        frond(380, 64, (-118 * Math.PI) / 180, -0.2, seed + 4, 6),
         { fill: DAY.frond, rough: 6, rim: 4, seed: seed + 4 },
         'grass',
       ),
     )
-    .set({ x: 1120, y: 2220 });
+    .set({ x: 1140, y: 2260 });
+  // 右下から入りこむ流木
+  front
+    .add(
+      shape(
+        ribbon(
+          [
+            [0, 0],
+            [-180, -30],
+            [-330, -10],
+          ],
+          (u) => 64 - 20 * u,
+        ),
+        { fill: DAY.driftwood, rough: 7, rim: 6, seed: seed + 6 },
+        'front-log',
+      ),
+    )
+    .set({ x: 1180, y: 2150, rotation: -0.12 });
   // 貝がら
   front
     .add(

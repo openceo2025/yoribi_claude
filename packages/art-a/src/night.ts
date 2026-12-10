@@ -76,9 +76,10 @@ function litWashi(read: ReadLight, color: string = NIGHT.lit) {
 function tornGlow(seed: number): DarknessStyle {
   const R = 100;
   const levels = [
-    { r: 1.0, color: 'rgba(84, 40, 40, 0.62)' },
-    { r: 0.7, color: 'rgba(170, 82, 44, 0.34)' },
-    { r: 0.43, color: 'rgba(255, 178, 96, 0.12)' },
+    // 輪の境目が人の上を横切らないよう、六人の席は 2 段目の中にそろえる
+    { r: 1.0, color: 'rgba(84, 40, 40, 0.6)' },
+    { r: 0.66, color: 'rgba(176, 86, 46, 0.3)' },
+    { r: 0.22, color: 'rgba(255, 186, 104, 0.14)' },
   ];
   const dark = NIGHT.dark;
   const cache = new Map<string, { ring: PaperPath; rim: PaperPath }>();
