@@ -334,30 +334,26 @@ function crown(plane: Plane, x: number, y: number, seed: number) {
 // ---------------------------------------------------------------------------
 // 場面 1：「すぐ食べられるもの」
 
-/** ふうたの板の、時刻 t（演出の始まりからの ms）での置き方 */
-const LOWERED = { x: 912, y: 1085, rotation: 0.08 };
-const RAISED = { x: 905, y: 930, rotation: -0.04 };
+/** 綱に並ぶ 3 つの枠（同じ大きさ・同じ作り）。3 つ目がふうたの空の枠 */
+const FRAME = { w: 270, h: 300 };
+const SLOTS = [
+  { x: 182, y: 655, rotation: -0.04 },
+  { x: 532, y: 672, rotation: 0.03 },
+  { x: 880, y: 650, rotation: -0.025 },
+] as const;
+/** ふうたが写真を頭の上に掲げる位置 */
+const HOLD_AT = { x: 812, y: 1160, rotation: -0.06 };
 export const PLACE = {
+  /** 写真が下から上がり、ふうたが掲げる */
   rise: 300,
-  cutStart: 750,
-  cutEnd: 1500,
-  land: 2150,
-  raise: 2350,
-  react: 2600,
+  cutStart: 800,
+  cutEnd: 1550,
+  /** 綱の枠に収まる */
+  land: 2200,
+  react: 2400,
   /** 演出の長さ（このあと止まる） */
   end: 3400,
 } as const;
-
-function boardPlacement(dt: number | null) {
-  if (dt === null || dt < PLACE.raise) return LOWERED;
-  const u = Math.min(1, (dt - PLACE.raise) / 420);
-  const k = ease.outBack(1.8)(u);
-  return {
-    x: LOWERED.x + (RAISED.x - LOWERED.x) * k,
-    y: LOWERED.y + (RAISED.y - LOWERED.y) * k,
-    rotation: LOWERED.rotation + (RAISED.rotation - LOWERED.rotation) * k,
-  };
-}
 
 function day1(index: number, images: DayImages, place: PlaceState): Plane[] {
   const seed = 700 + index * 13;
@@ -395,7 +391,7 @@ function day1(index: number, images: DayImages, place: PlaceState): Plane[] {
   // Noor の岩（浅瀬の中）
   beach
     .add(new Shape(rock(190, 80, hash(seed, 'rockN')), cut(PAPER.navy)))
-    .set({ x: 640, y: 1112 });
+    .set({ x: 575, y: 1112 });
   beach.add(new Shape(rock(90, 40, hash(seed, 'rockN2')), cut('#3a4f6b'))).set({ x: 760, y: 1098 });
 
   const surfP = new Plane(`p${index}:surf`, { depth: 0.31 });
@@ -420,28 +416,39 @@ function day1(index: number, images: DayImages, place: PlaceState): Plane[] {
       cut('#b0703f'),
     ),
   );
-  // 綱：椰子から右の棒へ、角ばってたるむ
+  // 綱：椰子から右の棒へ、角ばってたるむ。3 つの枠を同じ作りで吊るす
   palm.add(
     new Shape(
-      snip(pts(1032, 360, 1048, 360, 1052, 1150, 1030, 1150), hash(seed, 'pole')),
+      snip(pts(1050, 380, 1068, 380, 1072, 1150, 1048, 1150), hash(seed, 'pole')),
       cut('#8a5a34'),
     ),
   );
-  palm.add(string(150, 430, 400, 470, hash(seed, 's1')));
-  palm.add(string(400, 470, 700, 470, hash(seed, 's2')));
-  palm.add(string(700, 470, 1040, 400, hash(seed, 's3')));
-  const amaraBoard = palm.add(
-    new Board({ w: 330, h: 260, color: PAPER.mustard, seed: hash(seed, 'bA'), name: 'Amara' }),
+  palm.add(string(150, 440, 182, 478, hash(seed, 's1')));
+  palm.add(string(182, 478, 532, 496, hash(seed, 's2')));
+  palm.add(string(532, 496, 880, 474, hash(seed, 's3')));
+  palm.add(string(880, 474, 1060, 410, hash(seed, 's4')));
+  const owners: [DayImages['amara'], string, string][] = [
+    [images.amara, PAPER.mustard, 'Amara'],
+    [images.luca, PAPER.teal, 'ルカ'],
+  ];
+  owners.forEach(([img, color, name], i) => {
+    const b = palm.add(new Board({ ...FRAME, color, seed: hash(seed, 'b', i), name }));
+    b.set(SLOTS[i] as (typeof SLOTS)[number]);
+    b.empty.visible = false;
+    b.slot.add(snapshot(img, FRAME.w, FRAME.h, hash(seed, 'ph', i)));
+  });
+
+  // 3 つ目：ふうたの空の枠（動くので焼かない層）と、そばの要求の札
+  const frameP = new Plane(`p${index}:frame`, { depth: 0.425 });
+  const futaBoard = frameP.add(
+    new Board({ ...FRAME, color: PAPER.coral, seed: hash(seed, 'b', 2), name: 'ふうた' }),
   );
-  amaraBoard.set({ x: 262, y: 640, rotation: -0.04 });
-  amaraBoard.empty.visible = false;
-  amaraBoard.slot.add(snapshot(images.amara, 330, 260, hash(seed, 'phA'))).set({ rotation: 0.01 });
-  const lucaBoard = palm.add(
-    new Board({ w: 270, h: 330, color: PAPER.teal, seed: hash(seed, 'bL'), name: 'ルカ' }),
-  );
-  lucaBoard.set({ x: 615, y: 690, rotation: 0.035 });
-  lucaBoard.empty.visible = false;
-  lucaBoard.slot.add(snapshot(images.luca, 270, 330, hash(seed, 'phL'))).set({ rotation: -0.012 });
+  futaBoard.set(SLOTS[2]);
+  const futaName = futaBoard.find('name');
+  const req = frameP.add(requestTag(TEXT.b07.request, hash(seed, 'req')));
+  req.set({ x: 868, y: 1000, rotation: 0.03 });
+  frameP.add(string(800, 836, 790, 915, hash(seed, 'rq1')));
+  frameP.add(string(950, 832, 955, 912, hash(seed, 'rq2')));
 
   const crownP = new Plane(`p${index}:crown`, { depth: 0.43 });
   crown(crownP, 140, 390, hash(seed, 'crown'));
@@ -451,7 +458,7 @@ function day1(index: number, images: DayImages, place: PlaceState): Plane[] {
   const dt = (t: number) => (place.placedAt === null ? null : t - place.placedAt);
 
   const noor = chars.add(makeFigure(member('Noor')));
-  noor.set({ x: 655, y: 1105, scaleX: 0.5, scaleY: 0.5, z: 1 });
+  noor.set({ x: 585, y: 1105, scaleX: 0.5, scaleY: 0.5, z: 1 });
   noor.facing = -1;
   noor.play(poses.seaward, { at: 0 });
 
@@ -481,35 +488,42 @@ function day1(index: number, images: DayImages, place: PlaceState): Plane[] {
   luca.set({ x: 430, y: 1900, scaleX: 1.3, scaleY: 1.3, z: 6 });
   luca.play(poses.belly, { at: 0 });
 
-  // ふうたと、ふうたの板（空の枠）
-  const futaBoard = chars.add(
-    new Board({ w: 280, h: 340, color: PAPER.coral, seed: hash(seed, 'bF'), stick: 420 }),
-  );
-  futaBoard.z = 4.5;
-  const req = futaBoard.add(requestTag(TEXT.b07.request, hash(seed, 'req')));
-  req.set({ x: 0, y: 30, rotation: -0.05, z: 1.5 });
+  // ふうた：空の枠の下に立って、見上げる
   const futa = chars.add(makeFigure(member('ふうた')));
-  futa.set({ x: 790, y: 1840, scaleX: 1.28, scaleY: 1.28, z: 5 });
-  futa.play(poses.hold, { at: 0 });
+  futa.set({ x: 820, y: 1840, scaleX: 1.28, scaleY: 1.28, z: 5 });
+  futa.facing = -1;
+  const lookUp = stand({
+    tilt: -5,
+    lean: -2,
+    shift: 4,
+    armL: 16,
+    armR: -14,
+    lookX: -6,
+    lookY: -12,
+  });
+  futa.play(lookUp, { at: 0 });
 
   // 写真を置く演出
   // 板に収まった写真（置いたあと）と、飛んでいる間の写真（いちばん手前）
-  const placedSnap = futaBoard.slot.add(snapshot(images.futa, 280, 340, hash(seed, 'phF')));
-  const snap = snapshot(images.futa, 280, 340, hash(seed, 'phF'));
+  const placedSnap = futaBoard.slot.add(snapshot(images.futa, FRAME.w, FRAME.h, hash(seed, 'phF')));
+  const snap = snapshot(images.futa, FRAME.w, FRAME.h, hash(seed, 'phF'));
   chars.add(snap);
   snap.z = 8.5;
   const sc = scissors(hash(seed, 'sc'));
   chars.add(sc);
   sc.z = 9;
-  const HOLD_AT = { x: 560, y: 1430, rotation: -0.08 };
 
-  futaBoard.animate((n, t) => {
+  futaBoard.animate((_n, t) => {
     const d = dt(t);
-    const b = boardPlacement(d);
-    n.set(b);
     const placed = d !== null && d >= PLACE.land;
-    req.visible = !placed;
     placedSnap.visible = placed;
+    futaBoard.empty.visible = !placed;
+    if (futaName) futaName.visible = placed;
+    // 収まった瞬間、枠ごと少し弾む（行き過ぎて戻る）
+    const k = d === null ? 1 : Math.min(1, Math.max(0, (d - PLACE.land) / 260));
+    const pop = placed ? 1 + 0.08 * Math.sin(Math.PI * k) * (1 - k * 0.5) : 1;
+    futaBoard.scaleX = pop;
+    futaBoard.scaleY = pop;
     // テープ：置いた瞬間にぱっと貼られる（少し行き過ぎて戻る）
     for (const tape of futaBoard.tapes) {
       const k = d === null ? 0 : Math.min(1, Math.max(0, (d - PLACE.land) / 180));
@@ -543,7 +557,7 @@ function day1(index: number, images: DayImages, place: PlaceState): Plane[] {
     } else if (d < PLACE.land) {
       const u = (d - PLACE.cutEnd) / (PLACE.land - PLACE.cutEnd);
       const k = ease.outBack(1.4)(u);
-      const b = boardPlacement(d);
+      const b = SLOTS[2];
       world = {
         x: HOLD_AT.x + (b.x - HOLD_AT.x) * k,
         y: HOLD_AT.y + (b.y - HOLD_AT.y) * k - Math.sin(Math.PI * Math.min(1, u)) * 220,
@@ -571,7 +585,7 @@ function day1(index: number, images: DayImages, place: PlaceState): Plane[] {
     const u = Math.max(0, Math.min(1, (d - PLACE.cutStart) / (PLACE.cutEnd - PLACE.cutStart)));
     // 写真の縁をまわる（中心からの角度 u·2π の、縁の少し外）
     const a = -Math.PI / 2 + u * Math.PI * 2;
-    const R = 196;
+    const R = 178;
     const lx = Math.cos(a) * R * 0.86;
     const ly = Math.sin(a) * R;
     const c = Math.cos(HOLD_AT.rotation);
@@ -597,11 +611,13 @@ function day1(index: number, images: DayImages, place: PlaceState): Plane[] {
   futa.animate((_n, t) => {
     const d = dt(t);
     const base = place.placedAt ?? 0;
-    futa.play(poses.hold, { at: 0 });
+    futa.play(lookUp, { at: 0 });
+    futa.setLayer('hop', null, { at: 0 });
+    // 写真を頭の上に掲げる → 枠に収まったら小さく跳ねる
     if (d !== null && d >= PLACE.rise)
-      futa.play(poses.watch, { at: base + PLACE.rise, blend: 260, ease: SNAP });
-    if (d !== null && d >= PLACE.raise)
-      futa.play(poses.raise, { at: base + PLACE.raise, blend: 420, ease: SNAP });
+      futa.play(poses.raise, { at: base + PLACE.rise, blend: 380, ease: SNAP });
+    if (d !== null && d >= PLACE.land)
+      futa.setLayer('hop', hop, { at: base + PLACE.land, mode: 'additive' });
   });
   const react = (
     f: Figure,
@@ -653,7 +669,7 @@ function day1(index: number, images: DayImages, place: PlaceState): Plane[] {
     .set({ x: 1130, y: 2080, rotation: -2.6 });
   front.add(new Shape(rock(260, 120, hash(seed, 'rockF')), cut('#a9472f'))).set({ x: 60, y: 2090 });
   void sit;
-  return [beach, surfP, palm, crownP, chars, bandP, front];
+  return [beach, surfP, palm, frameP, crownP, chars, bandP, front];
 }
 
 // ---------------------------------------------------------------------------
@@ -825,8 +841,8 @@ export function buildDay(stage: Stage, images: DayImages, place: PlaceState, sta
   persistent(pager, stage);
   const hitEmpty = (x: number, y: number) => {
     if (place.placedAt !== null) return false;
-    const dx = x - LOWERED.x;
-    const dy = y - LOWERED.y;
+    const dx = x - (SLOTS[2].x - 30);
+    const dy = y - (SLOTS[2].y + 150);
     return Math.abs(dx) < 200 && Math.abs(dy) < 230 && pager.progress < 0.05;
   };
   return { pager, place, hitEmpty };

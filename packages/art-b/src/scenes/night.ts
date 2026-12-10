@@ -476,8 +476,9 @@ export function buildNight(stage: Stage, o: { wide: boolean }): NightScene {
     const w = walkerAt(t);
     const k = Math.min(1, Math.max(0, (t - ARRIVE) / 1300));
     const u = ease.inOutSine(k);
-    const fx = w.x;
-    const fy = w.y - 150;
+    // 歩いている間も、火が画面の外に出ないよう、歩く人と火の輪の中ほどを見る
+    const fx = w.x + (ring[0] - w.x) * 0.5;
+    const fy = w.y - 150 + (ring[1] - (w.y - 150)) * 0.5;
     return [fx + (ring[0] - fx) * u, fy + (ring[1] - fy) * u];
   };
   const frame = (t: number) => {
