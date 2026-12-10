@@ -1,0 +1,33 @@
+WP-03B perf (lab/style-b, bench=150, mobile 390x844 DPR2 = canvas 780x1688, headless Chromium 1217)
+Measured 2026-12-10. Concurrent load: other WP-03 sessions were running at the same time
+(CPU load sample about 31%, about 64 chrome/node processes). Numbers are indicative, not clean.
+
+frameMs = full frame (update + draw), submitMs = draw submission. 150 frames at 1/60 s steps.
+
+scene                        throttle   frameMs mean / p95 / max    submitMs mean / p95   drawn / culled / cacheHits
+day1 idle                    1x          5.89 /  7.4 / 10.7          0.58 / 0.9          103   /   0   / 10
+day1 mid-flick (progress .5) 1x          5.02 /  5.9 /  6.9          0.62 / 0.9           61.3 / 131.7 / 10
+night (t=5500, seated)       1x          6.58 /  9.9 / 23.1          4.36 / 6.3          109.2 /  20.2 / 26.7  (10 first bakes)
+day1 idle                    4x         29.81 / 35.5 / 41.2          2.98 / 3.9
+day1 mid-flick (progress .5) 4x         28.49 / 37.6 / 42.3          3.39 / 4.6
+night (t=5500, seated)       4x         31.32 / 38.2 / 76.2         21.1  / 28.8
+
+Notes
+- At 1x everything fits well inside 16.7 ms. At 4x CPU throttle the mean is ~30 ms (about 33 fps);
+  the motion is drawn on twos (12 fps), so the visible cadence is unchanged, but the frame budget is exceeded.
+- Night is the heaviest: the darkness + 3 paper light rings are composited every frame (submitMs 21 ms at 4x).
+  The max 76 ms at 4x includes the first bakes of the cached planes.
+- Static layers (sky, shore, palm with the two hung photos, bands, front) are baked (cache); the third frame,
+  characters, fire and surf are live.
+
+Over the target: the brief's target is p95 <= 33 ms at 4x. Day1 (35.5), mid-flick (37.6) and night (38.2) are 2-5 ms over.
+A repeat of day1 at 4x a few minutes later gave p95 42.4 ms (mean 34.2), so the other sessions' load moves these numbers by ~5 ms.
+
+What is heavy / what was tried
+- Caching is doing most of the work: day1 at 4x with ?cache=0 is mean 91.9 / p95 97.8 ms (drawn 141), vs ~30-34 / 35-42 ms cached.
+- The cast sheet (12 figures, nothing else) is mean 25.9 / p95 30.9 ms at 4x, so the per-frame cost is mainly the live
+  cut-paper figures: every part is a polygon path with a hard offset shadow (= 2 fills per part), redrawn each frame
+  even on the frames where the 12 fps pose does not change.
+- Night adds the darkness + paper rings composite (submitMs 21 ms at 4x).
+- Not tried yet (ideas): bake each figure to its own cached Group between pose steps (the pose only changes every 83 ms),
+  merge the shadow fill of a figure into one path, and draw the night rings at half resolution.
