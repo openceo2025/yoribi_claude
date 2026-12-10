@@ -60,7 +60,7 @@ export const tornPhotoStyle: PhotoStyle = {
       ctx.fill(p, 'evenodd');
       ctx.restore();
     }
-    const sh = sheetFor(photo.window, RIM, { ...s, seed } as DrawState);
+    const sh = sheetFor(photo.window, { ...RIM, seed }, s);
     ctx.drawImage(sh.canvas, sh.x, sh.y, sh.w, sh.h);
     ctx.save();
     ctx.clip(s.path2d(sh.body), 'evenodd');

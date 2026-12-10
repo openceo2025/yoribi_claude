@@ -1,0 +1,30 @@
+WP-03A perf (bench=150, mobile 390x844 DPR2, canvas 780x1688, headless Chromium 1217)
+Note: other worktrees (WP-03B/C) and their dev servers were running on this PC in parallel; numbers are noisy.
+frameMs = time per frame including draw; submitMs = time in stage.render. Units: ms.
+
+case                         mean      p50      p95      max   drawn  culled
+scene=day1 cpu-throttle=1    11.04     9.90    18.90    27.10    90.2     0.0
+demo=flick cpu-throttle=1     9.53     9.50    12.30    14.70    85.8    26.3
+demo=night cpu-throttle=1     9.32     8.90    12.50    17.00    81.4    50.3
+scene=day1 cpu-throttle=4    54.59    50.90    87.80   111.50    90.2     0.0
+demo=flick cpu-throttle=4    45.72    45.30    55.20    64.10    85.8    26.3
+demo=night cpu-throttle=4    49.38    47.70    63.80    83.00    81.4    50.3
+
+Reading: at normal speed every case stays near 9-11 ms (60 fps budget 16.7 ms).
+At cpu-throttle 4 the scenes run at ~45-55 ms (about 18-22 fps). The cost is the number of washi sheets drawn per frame
+(about 80-90 bitmaps: each figure is 10-17 sheets, redrawn because figures move at 8 fps). Characters could be baked per
+8 fps step to cut this; not done in this WP.
+
+Raw lines:
+== scene=day1 cpu-throttle=1
+report perf: {"frames":150,"canvas":"780x1688","start":0,"step":16.666666666666668,"submitMs":{"mean":10.94,"p50":9.8,"p95":18.8,"max":26.9},"frameMs":{"mean":11.04,"p50":9.9,"p95":18.9,"max":27.1},"draws":{"drawn":90.2,"culled":0,"cacheHits":9,"bakes":0,"bakeReasons":{"first":0,"content":0,"region":0,"settle":0},"cachePixelsMax":9296126}}
+== demo=flick cpu-throttle=1
+report perf: {"frames":150,"canvas":"780x1688","start":0,"step":16.666666666666668,"submitMs":{"mean":4.03,"p50":0.9,"p95":10.5,"max":12.9},"frameMs":{"mean":9.53,"p50":9.5,"p95":12.3,"max":14.7},"draws":{"drawn":85.8,"culled":26.3,"cacheHits":8.8,"bakes":0,"bakeReasons":{"first":0,"content":0,"region":0,"settle":0},"cachePixelsMax":9296126}}
+== demo=night cpu-throttle=1
+report perf: {"frames":150,"canvas":"780x1688","start":0,"step":16.666666666666668,"submitMs":{"mean":6.65,"p50":7.6,"p95":10.2,"max":15.4},"frameMs":{"mean":9.32,"p50":8.9,"p95":12.5,"max":17},"draws":{"drawn":81.4,"culled":50.3,"cacheHits":17.5,"bakes":7,"bakeReasons":{"first":7,"content":0,"region":0,"settle":0},"cachePixelsMax":8311941}}
+== scene=day1 cpu-throttle=4
+report perf: {"frames":150,"canvas":"780x1688","start":0,"step":16.666666666666668,"submitMs":{"mean":54.16,"p50":50.5,"p95":87,"max":110.9},"frameMs":{"mean":54.59,"p50":50.9,"p95":87.8,"max":111.5},"draws":{"drawn":90.2,"culled":0,"cacheHits":9,"bakes":0,"bakeReasons":{"first":0,"content":0,"region":0,"settle":0},"cachePixelsMax":9296126}}
+== demo=flick cpu-throttle=4
+report perf: {"frames":150,"canvas":"780x1688","start":0,"step":16.666666666666668,"submitMs":{"mean":19.87,"p50":4.6,"p95":51.6,"max":57.4},"frameMs":{"mean":45.72,"p50":45.3,"p95":55.2,"max":64.1},"draws":{"drawn":85.8,"culled":26.3,"cacheHits":8.8,"bakes":0,"bakeReasons":{"first":0,"content":0,"region":0,"settle":0},"cachePixelsMax":9296126}}
+== demo=night cpu-throttle=4
+report perf: {"frames":150,"canvas":"780x1688","start":0,"step":16.666666666666668,"submitMs":{"mean":35.47,"p50":40.5,"p95":55.8,"max":75.3},"frameMs":{"mean":49.38,"p50":47.7,"p95":63.8,"max":83},"draws":{"drawn":81.4,"culled":50.3,"cacheHits":17.5,"bakes":7,"bakeReasons":{"first":7,"content":0,"region":0,"settle":0},"cachePixelsMax":8311941}}
