@@ -98,7 +98,7 @@ function beatText(id: 'B07' | 'B08', nBreak: string[], rBreak: string[]): BeatTe
 }
 
 export const TEXT = {
-  b07: beatText('B07', ['腹が減った。'], ['調理せずに']),
+  b07: beatText('B07', ['腹が減った。'], ['調理せずに', '今すぐ']),
   b08: beatText('B08', ['冷えた体に、'], ['今日口にした']),
   /** ひとこと（指示書の文そのまま） */
   notes: {
