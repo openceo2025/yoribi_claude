@@ -1,15 +1,15 @@
-// /lab/style-a … 絵の方向 A（ちぎり絵）の仮の画面。WP-03A がこのファイルと packages/art-a を作り替える。
-// いまは案の名前だけを描く。
+// /lab/style-a … 絵の方向 A（ちぎり絵）。中身は packages/art-a（mountStyleA）。
+// 指定は labQuery() で読む（scene / demo / progress / t / freeze）。説明は packages/art-a/src/lab.ts。
 
-import '@fontsource/zen-maru-gothic/500.css';
-import '@yoribi/art-a';
+import '@fontsource/klee-one/400.css';
+import '@fontsource/klee-one/600.css';
 import { useEffect, useRef } from 'react';
-import { cutPaper, flat, Plane, roundRect, Shape, Stage, TextBlock } from '@yoribi/stage';
-import { labQuery, labStageOptions, runLab } from '../labkit.ts';
-
-const TITLE = '案 A';
-const NAME = 'ちぎり絵';
-const PACKAGE = 'packages/art-a';
+import { mountStyleA } from '@yoribi/art-a';
+import { Stage } from '@yoribi/stage';
+import { labQuery, labStageOptions, loadImage, runLab } from '../labkit.ts';
+import amaraUrl from '../../../../fixtures/photos/trunk-harvest.jpg';
+import lukaUrl from '../../../../fixtures/photos/sweet-potatoes.jpg';
+import futaUrl from '../../../../fixtures/photos/cherry-tomatoes.jpg';
 
 export default function StyleA() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -17,34 +17,22 @@ export default function StyleA() {
     const canvas = ref.current;
     if (!canvas) return;
     const q = labQuery();
-    const stage = new Stage({ canvas, ...labStageOptions(q), paper: '#d9d5cc' });
-    const p = stage.scene.add(new Plane('back', { depth: 0 }));
-    p.add(
-      new Shape(cutPaper(roundRect(1300, 2900), { seed: 1, jitter: 0 }), flat({ fill: '#e4dfd4' })),
-    ).set({ x: 540, y: 960 });
-    const style = {
-      family: 'Zen Maru Gothic',
-      weight: 500,
-      color: '#3d3a35',
-      align: 'center' as const,
+    const stage = new Stage({ canvas, ...labStageOptions(q), paper: '#efe2c6' });
+    let lab: ReturnType<typeof mountStyleA> | null = null;
+    let disposed = false;
+    const before = Promise.all([loadImage(amaraUrl), loadImage(lukaUrl), loadImage(futaUrl)]).then(
+      ([amara, luka, futa]) => {
+        if (disposed) return;
+        lab = mountStyleA(stage, q, { amara, luka, futa }, canvas);
+        return lab.ready;
+      },
+    );
+    const stop = runLab(stage, q, { before });
+    return () => {
+      disposed = true;
+      lab?.dispose();
+      stop();
     };
-    const title = p.add(
-      new TextBlock(TITLE, { ...style, size: 96 }, { anchorX: 0.5, anchorY: 0.5 }),
-    );
-    const name = p.add(new TextBlock(NAME, { ...style, size: 64 }, { anchorX: 0.5, anchorY: 0.5 }));
-    const note = p.add(
-      new TextBlock(
-        `仮の画面（${PACKAGE}）`,
-        { ...style, size: 30, color: '#7a746a' },
-        { anchorX: 0.5, anchorY: 0.5 },
-      ),
-    );
-    title.set({ x: 540, y: 820 });
-    name.set({ x: 540, y: 960 });
-    note.set({ x: 540, y: 1080 });
-    return runLab(stage, q, {
-      before: Promise.all([title.whenReady(), name.whenReady(), note.whenReady()]),
-    });
   }, []);
   return <canvas ref={ref} className="full-canvas" />;
 }
