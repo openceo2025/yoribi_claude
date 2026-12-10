@@ -1,0 +1,18 @@
+# WP-03G 触る面の中での、本物のタッチのドラッグ
+# http://127.0.0.1:5185/x/y/z/index.html#pager（確認用ページの触る面に載せた /lab/pager。Pager は packages/stage）
+# タッチは CDP の Input.dispatchTouchEvent（ブラウザが pointer イベントに変える）。
+# progress は window.__pager.state()。1 = 2 枚目。
+
+はじめ: progress=0
+(1) 画面の中ほど（195, 620）から上へ 240px：ドラッグの途中 progress=0.135、離したあと progress=1
+  => OK  ドラッグで紙がついてきて、2 枚目で止まる
+(2) 上の端の、部品と部品の隙間（213, 28。そこにあるのは <canvas>）から下へ 260px：progress=0
+  => OK  部品の隙間のドラッグも、めくりに届く（1 枚目へ戻る）
+(3) 「閉じる」の上から下へ 300px ずらして離す：progress=0、hash=#pager
+  => OK  部品の上で始めたドラッグは絵を動かさず、ずらして離せば押したことにもならない
+(4) 1 枚目から速く 2 回はじく（200px、80ms）：止まる先 1 → 1、最後 progress=1
+  => OK  1 回目で 2 枚目へ。2 回目は 3 枚目の鍵で進まず戻る（/lab/pager の既定の鍵）
+受け取った pointerdown: touch:canvas, touch:button（5 回）
+  => OK  すべてタッチとして届いている
+(5) #a-day（案 A の見本画面）で上へ 240px：pointerdown touch:canvas
+  => OK  案の見本画面でも、縦のドラッグは canvas へ届く

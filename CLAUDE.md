@@ -68,6 +68,7 @@
 - `npm run format` … Prettier で整形
 - `npm run dev` … 開発サーバ（5180、`strictPort`）。別のポートは `YORIBI_PORT=5181 npm run dev`
 - `npm run build` … `apps/web/dist` に出力
+- `npm run build:gate` … 関門 G1 の確認用ページ（`apps/web/gate.html`）を `apps/web/dist-gate/` に出力し、公開用の一覧 `apps/web/dist-gate.files.json` を書く。確認は `npm run check:gate`（`tools/gate/`、ポート 5185）
 - `npm run extract-beats` … `legacy/yoribi.html` から `packages/scenario/src/beats.generated.ts` を作り直す（手で編集しない）
 - `npm run capture -- --route <path> --name <name> --out review/<WP> [--viewport mobile|desktop] [--wait ms] [--video 秒] [--query "t=1200&seed=7"] [--port 5180]`
   - `mobile` は 390×844・DPR 2・タッチあり、`desktop` は 1280×800、`export` は 1080×1920・DPR 1（縦動画の書き出し用）。既定は `mobile`。

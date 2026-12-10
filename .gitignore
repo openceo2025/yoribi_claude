@@ -25,3 +25,8 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# G1 review page build (npm run build:gate)
+apps/web/dist-gate/
+apps/web/dist-gate.files.json
+.gate-mock/

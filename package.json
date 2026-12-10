@@ -14,13 +14,15 @@
     "dev": "npm run dev -w @yoribi/web",
     "build": "npm run build -w @yoribi/web",
     "preview": "npm run preview -w @yoribi/web",
-    "typecheck": "tsc -p packages/scenario --noEmit && tsc -p packages/stage --noEmit && tsc -p packages/art-a --noEmit && tsc -p packages/art-b --noEmit && tsc -p packages/art-c --noEmit && tsc -p apps/web --noEmit && tsc -p apps/web/tsconfig.node.json --noEmit && tsc -p tools --noEmit",
+    "typecheck": "tsc -p packages/scenario --noEmit && tsc -p packages/stage --noEmit && tsc -p packages/art-a --noEmit && tsc -p packages/art-b --noEmit && tsc -p packages/art-c --noEmit && tsc -p apps/web --noEmit && tsc -p apps/web/tsconfig.node.json --noEmit && tsc -p tools --noEmit && tsc -p tools/gate --noEmit",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
     "check": "npm run typecheck && npm run lint && npm run test",
     "extract-beats": "node tools/extract-beats/cli.ts",
-    "capture": "node tools/capture/capture.ts"
+    "capture": "node tools/capture/capture.ts",
+    "build:gate": "npm run build:gate -w @yoribi/web",
+    "check:gate": "node tools/gate/check.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
