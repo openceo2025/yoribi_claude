@@ -703,7 +703,7 @@ function page1(ctx: DayContext): Plane[] {
     new Shape(
       carve(
         svg(
-          `M -120 1240 C 200 1200 500 1222 760 1262 C 900 1284 1040 1300 1200 1300 L 1200 2140 L -120 2140 Z`,
+          `M -120 1240 C 200 1200 500 1222 760 1262 C 900 1284 1040 1300 1200 1300 L 1200 2700 C 1000 2770 820 2710 640 2760 C 440 2810 220 2720 -120 2780 Z`,
         ),
         s + 1,
         { amp: 4, wave: 90 },
@@ -857,22 +857,26 @@ function page1(ctx: DayContext): Plane[] {
   const mateo = figure(3, s, 560, 1330, 0.8, 1, 'mateo');
   mateo.play(POSES.pick, { at: 0 });
   giveItem(mateo, 3, s + 13, 'handR');
-  const noor = figure(5, s, 1000, 1322, 0.76, 1, 'noor');
+  const noor = figure(5, s, 975, 1322, 0.76, 1, 'noor');
   noor.play(POSES.seaGaze, { at: 0 });
   // 中：流木のそばで腹をおさえるルカ、手のひらの実を見るソヨン
-  const luca = figure(1, s, 420, 1620, 1.22, 1, 'luca');
+  const luca = figure(1, s, 465, 1560, 1.22, 1, 'luca');
   luca.play(POSES.holdBelly, { at: 0 });
   giveItem(luca, 1, s + 15, 'ground', 110);
   const soyon = figure(4, s, 905, 1700, 1.3, -1, 'soyon');
   soyon.play(POSES.palm, { at: 0 });
   giveItem(soyon, 4, s + 18, 'handR');
   // 手前：椰子を指さす Amara、空の枠を抱えるふうた（押すと写真が入る）
-  const amara = figure(0, s, 200, 1900, 1.66, -1, 'amara');
+  const amara = figure(0, s, 175, 1960, 1.66, -1, 'amara');
   amara.play(POSES.pointUp, { at: 0 });
   giveItem(amara, 0, s + 14, 'handL');
   const futa = figure(2, s, 660, 1930, 1.7, 1, 'futa');
   futa.play(poseFn(futaPose(ctx.place)), { at: 0 });
-  futa.socket('handL').add(selfMark(s + 16));
+  // 自分の印：腰に結んだ札（腕を上げても顔の前に来ないように）
+  futa
+    .socket('lap')
+    .add(selfMark(s + 16))
+    .set({ x: 98, y: -14 });
   const ff = makeFrame({
     width: 230,
     height: 270,
@@ -911,14 +915,20 @@ function page1(ctx: DayContext): Plane[] {
   bandP.add(b);
 
   // 手前（焼く）
-  const front = plane('p0:front', 0.95, { cache: true });
+  const front = plane('p0:front', 0.85, { cache: true });
   front.isolate = true;
   front.add(
     new Shape(
-      carve(svg('M -120 2010 C 200 1985 600 2000 1200 1975 L 1200 2400 L -120 2400 Z'), s + 20, {
-        amp: 3,
-        wave: 80,
-      }),
+      carve(
+        svg(
+          'M -120 2000 C 80 1950 300 1955 470 1995 C 600 2025 700 2020 820 1985 C 950 1950 1100 1950 1200 1975 L 1200 2900 C 1000 2970 820 2910 640 2960 C 440 3010 220 2920 -120 2980 Z',
+        ),
+        s + 20,
+        {
+          amp: 3,
+          wave: 80,
+        },
+      ),
       P(SAND_NEAR, { grain: 1.3, base: 'over' }),
       'near-sand',
     ),
@@ -1008,7 +1018,7 @@ function page2(ctx: DayContext): Plane[] {
     new Shape(
       carve(
         svg(
-          `M -120 1150 C 160 1180 420 1200 700 1180 C 900 1166 1060 1140 1200 1120 L 1200 2140 L -120 2140 Z`,
+          `M -120 1150 C 160 1180 420 1200 700 1180 C 900 1166 1060 1140 1200 1120 L 1200 2700 C 1000 2770 820 2710 640 2760 C 440 2810 220 2720 -120 2780 Z`,
         ),
         s + 1,
         { amp: 4, wave: 90 },
@@ -1148,14 +1158,20 @@ function page2(ctx: DayContext): Plane[] {
   b.set({ x: 420, y: 190, rotation: 0.018 });
   bandP.add(b);
 
-  const front = plane('p1:front', 0.95, { cache: true });
+  const front = plane('p1:front', 0.85, { cache: true });
   front.isolate = true;
   front.add(
     new Shape(
-      carve(svg('M -120 2030 C 300 2000 700 2015 1200 1995 L 1200 2400 L -120 2400 Z'), s + 20, {
-        amp: 3,
-        wave: 80,
-      }),
+      carve(
+        svg(
+          'M -120 2020 C 120 1975 330 1985 520 2020 C 660 2045 800 2030 930 1995 C 1040 1970 1140 1975 1200 1990 L 1200 2900 C 1000 2970 820 2910 640 2960 C 440 3010 220 2920 -120 2980 Z',
+        ),
+        s + 20,
+        {
+          amp: 3,
+          wave: 80,
+        },
+      ),
       P(SAND_NEAR, { grain: 1.3, base: 'over' }),
       'near-sand',
     ),
