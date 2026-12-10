@@ -39,11 +39,18 @@ import {
   Stage,
   TextBlock,
   YSortGroup,
+  withGrain,
+  type DrawState,
+  type LightSample,
   type Material,
   type Rig,
   type TextStyle,
 } from '@yoribi/stage';
 import { labNumber, labQuery, labStageOptions, runLab } from '../labkit.ts';
+
+// 紙の質感を濃くした版（?paper=rich）：どの紙にも紙の目を乗算で重ねる。焼く（cache）効き目を測るため
+let richPaper = false;
+const tex = (m: Material): Material => (richPaper ? withGrain(m, { amount: 0.55 }) : m);
 
 const WORLD = { x: 0, y: 0, width: 3240, height: 5760 };
 const FIRE = { x: 1620, y: 2880 };
@@ -63,13 +70,20 @@ const NOTE = 'ここは あたたかい';
 // ---------------------------------------------------------------------------
 // 光を読む素材（エンジンを変えずに、見本画面の中で書いたもの）
 
+/** 素材が光を読む方法。既定は毎フレーム（揺らぎも入る）。焼く物は、作ったときに決めた光を読む */
+type ReadLight = (s: DrawState) => LightSample | null;
+const liveLight: ReadLight = (s) => s.light();
+/** 焼く物（木や岩）の光：親の Group の data.light に、揺らぎのない光で一度だけ決めておく */
+const fixedLight: ReadLight = (s) =>
+  (s.node.parent?.data['light'] as LightSample | undefined) ?? null;
+
 /** 火の側だけ明るい色で塗る（二色の切り替え：平らな紙のまま、光の側を一枚重ねる）。 */
-function litPaper(fill: string, lit: string): Material {
+function litPaper(fill: string, lit: string, read: ReadLight = liveLight): Material {
   return material((ctx, path, s) => {
     const p = s.path2d(path);
     ctx.fillStyle = fill;
     ctx.fill(p, 'evenodd');
-    const l = s.light();
+    const l = read(s);
     if (!l || l.intensity <= 0.01) return;
     const [dx, dy] = s.worldVectorToLocal(l.dirX, l.dirY);
     const len = Math.hypot(dx, dy) || 1;
@@ -90,10 +104,15 @@ function litPaper(fill: string, lit: string): Material {
 }
 
 /** 火と反対側に切り紙の影を落とす（影は世界の向き。近いほど短く濃い）。 */
-function castShadow(fill: string, lit: string, shadow = 'rgba(10,12,20,0.55)'): Material {
-  const body = litPaper(fill, lit);
+function castShadow(
+  fill: string,
+  lit: string,
+  read: ReadLight = liveLight,
+  shadow = 'rgba(10,12,20,0.55)',
+): Material {
+  const body = litPaper(fill, lit, read);
   return material((ctx, path, s) => {
-    const l = s.light();
+    const l = read(s);
     if (l && l.intensity > 0.01) {
       const reach = 30 + 90 * Math.min(1, l.distance);
       const [dx, dy] = s.worldVectorToLocal(-l.dirX * reach, -l.dirY * reach * 0.5);
@@ -162,12 +181,18 @@ function figureMaterial(role: string, color: string): Material {
 }
 
 function buildIsland(world: YSortGroup, ground: Plane, seed: number) {
+  // 地面（海・島・火のまわり）は動かないので焼く。広い世界は、見えている所のまわりだけ焼かれる
+  ground.cache = true;
+  // 木や岩は焼くので、光は揺らぎのない火の光で一度だけ決める（揺らぎは人と覆いに残る）
+  const still = new LightField([
+    new Light({ x: FIRE.x, y: FIRE.y - 60, radius: 1050, color: '#ffb060' }),
+  ]);
   // 海（世界いっぱい）と島
   ground
     .add(
       new Shape(
         cutPaper(roundRect(WORLD.width + 400, WORLD.height + 400), { seed, jitter: 0 }),
-        flat({ fill: SEA }),
+        tex(flat({ fill: SEA })),
         'sea',
       ),
     )
@@ -176,7 +201,7 @@ function buildIsland(world: YSortGroup, ground: Plane, seed: number) {
     .add(
       new Shape(
         cutPaper(ellipse(1450, 2500), { seed: seed + 1, jitter: 40 }),
-        flat({ fill: GROUND }),
+        tex(flat({ fill: GROUND })),
         'island',
       ),
     )
@@ -185,7 +210,7 @@ function buildIsland(world: YSortGroup, ground: Plane, seed: number) {
     .add(
       new Shape(
         cutPaper(ellipse(420, 300), { seed: seed + 2, jitter: 14 }),
-        flat({ fill: '#5d5a4b' }),
+        tex(flat({ fill: '#5d5a4b' })),
         'clearing',
       ),
     )
@@ -211,7 +236,7 @@ function buildIsland(world: YSortGroup, ground: Plane, seed: number) {
       g.add(
         new Shape(
           cutPaper(roundRect(36, h * 0.45, 6, 0, -h * 0.22), { seed: seed + placed }),
-          castShadow('#3b342e', '#8a6a4a'),
+          tex(castShadow('#3b342e', '#8a6a4a', fixedLight)),
           'trunk',
         ),
       );
@@ -221,7 +246,7 @@ function buildIsland(world: YSortGroup, ground: Plane, seed: number) {
             seed: seed + placed * 3,
             jitter: 8,
           }),
-          castShadow('#33453d', '#6f8a5c'),
+          tex(castShadow('#33453d', '#6f8a5c', fixedLight)),
           'leaves',
         ),
       );
@@ -230,7 +255,7 @@ function buildIsland(world: YSortGroup, ground: Plane, seed: number) {
       g.add(
         new Shape(
           cutPaper(ellipse(w, w * 0.62, 0, -w * 0.5), { seed: seed + placed * 7, jitter: 10 }),
-          castShadow('#575a5e', '#a59a86'),
+          tex(castShadow('#575a5e', '#a59a86', fixedLight)),
           'rock',
         ),
       );
@@ -239,12 +264,14 @@ function buildIsland(world: YSortGroup, ground: Plane, seed: number) {
       g.add(
         new Shape(
           cutPaper(ellipse(w, w * 0.5, 0, -w * 0.4), { seed: seed + placed * 11 }),
-          castShadow('#3f4d3c', '#7f9466'),
+          tex(castShadow('#3f4d3c', '#7f9466', fixedLight)),
           'tuft',
         ),
       );
     }
     g.set({ x, y });
+    g.data['light'] = still.sample(x, y, 0);
+    g.cache = true;
     world.add(g);
   }
 }
@@ -326,6 +353,7 @@ export default function NightLab() {
     const canvas = ref.current;
     if (!canvas) return;
     const q = labQuery();
+    richPaper = q.params.get('paper') === 'rich';
     const seed = q.seed ?? 1;
     const lightKind = q.params.get('light') ?? 'rings';
     const steps = labNumber(q, 'steps', 3);
@@ -335,6 +363,11 @@ export default function NightLab() {
     const ground = stage.scene.add(new Plane('ground', { depth: 0.2 }));
     const worldPlane = stage.scene.add(new Plane('world', { depth: 0.5 }));
     const top = stage.scene.add(new Plane('darkness', { depth: 1 }));
+    // ?cachewrong=1：わざと動くもの（光の覆い、光を読む人のいる層）を焼く。警告が出ることの確認用
+    if (q.params.get('cachewrong') === '1') {
+      top.cache = true;
+      worldPlane.cache = true;
+    }
     const world = worldPlane.add(new YSortGroup('ysort'));
 
     buildIsland(world, ground, seed);
@@ -400,8 +433,17 @@ export default function NightLab() {
     const dark = 'rgba(8, 10, 26, 0.84)';
     const style =
       lightKind === 'smooth'
-        ? smoothDarkness({ color: dark })
-        : paperRings({ steps, seed: seed + 3, color: dark });
+        ? smoothDarkness({
+            color: dark,
+            resolution: labNumber(q, 'dres', 0.5),
+            direct: q.params.get('ddirect') !== '0',
+          })
+        : paperRings({
+            steps,
+            seed: seed + 3,
+            color: dark,
+            direct: q.params.get('ddirect') !== '0',
+          });
     top.add(new Darkness(lights, style));
 
     // 触れた所の印（画面 → 世界）

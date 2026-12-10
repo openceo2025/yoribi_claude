@@ -35,11 +35,20 @@ import {
   Stage,
   TextBlock,
   torn,
+  withGrain,
+  applyGrain,
+  type Material,
   type Interpolatable,
+  type Node,
   type PageDef,
   type TextStyle,
 } from '@yoribi/stage';
 import { labNumber, labQuery, labStageOptions, loadImage, runLab } from '../labkit.ts';
+
+// 紙の質感を濃くした版（?paper=rich）：どの紙にも紙の目を乗算で重ねる。焼く（cache）効き目を測るため
+let richPaper = false;
+let cacheWrong = false;
+const tex = (m: Material): Material => (richPaper ? withGrain(m, { amount: 0.55 }) : m);
 import rabbitUrl from '../../../../fixtures/photos/white-rabbit.jpg';
 
 /** 全角の空白（ソースに直接書かない） */
@@ -126,23 +135,48 @@ const fromData = (key: string) =>
     ctx.fill(s.path2d(path), 'evenodd');
   });
 
-function persistentPlanes(pager: Pager) {
+/**
+ * 残る層の値を受け取る関数を、「値が変わったら焼き直しを頼む」ように包む。
+ * 残る層は焼いておく（node.cache）。めくりの間は値が補間されて毎フレーム変わるので焼き直し、
+ * 止まっている間は焼いた画像を置くだけになる。
+ */
+function onChange(node: Node, fn: (v: Interpolatable) => void) {
+  let last = '';
+  return (_p: Plane, v: Interpolatable) => {
+    const key = JSON.stringify(v);
+    if (key === last) return;
+    last = key;
+    fn(v);
+    node.invalidate();
+  };
+}
+
+function persistentPlanes(pager: Pager, stage: Stage) {
   const sky = new Plane('sky', { depth: 0, persist: 'sky' });
+  sky.cache = true;
   const skyShape = sky.add(
     new Shape(cutPaper(roundRect(1400, 2900), { seed: 1, jitter: 0 }), gradient, 'sky'),
   );
   skyShape.set({ x: 540, y: 960 });
-  pager.addPersistent(sky, (_p, v) => (skyShape.data['sky'] = v));
+  pager.addPersistent(
+    sky,
+    onChange(skyShape, (v) => (skyShape.data['sky'] = v)),
+  );
 
   const sun = new Plane('sun', { depth: 0.05, persist: 'sun' });
+  sun.cache = true;
   const disc = sun.add(new Shape(cutPaper(circle(100), { seed: 3 }), fromData('color'), 'sun'));
-  pager.addPersistent(sun, (_p, v) => {
-    const s = v as unknown as SunValues;
-    disc.set({ x: s.x, y: s.y, scaleX: s.r / 100, scaleY: s.r / 100 });
-    disc.data['color'] = s.color;
-  });
+  pager.addPersistent(
+    sun,
+    onChange(disc, (v) => {
+      const s = v as unknown as SunValues;
+      disc.set({ x: s.x, y: s.y, scaleX: s.r / 100, scaleY: s.r / 100 });
+      disc.data['color'] = s.color;
+    }),
+  );
 
   const far = new Plane('mountains', { depth: 0.1, persist: 'mountains' });
+  far.cache = true;
   const ridge = far.add(
     new Shape(
       cutPaper(
@@ -156,9 +190,13 @@ function persistentPlanes(pager: Pager) {
       'ridge',
     ),
   );
-  pager.addPersistent(far, (_p, v) => (ridge.data['color'] = (v as { color: string }).color));
+  pager.addPersistent(
+    far,
+    onChange(ridge, (v) => (ridge.data['color'] = (v as { color: string }).color)),
+  );
 
   const horizon = new Plane('horizon', { depth: 0.15, persist: 'horizon' });
+  horizon.cache = true;
   const sea = horizon.add(
     new Shape(cutPaper(roundRect(1500, 1400), { seed: 7, jitter: 0 }), fromData('color'), 'sea'),
   );
@@ -168,12 +206,27 @@ function persistentPlanes(pager: Pager) {
     new Shape(cutPaper(roundRect(1500, 8), { seed: 8, jitter: 0 }), fromData('color'), 'line'),
   );
   line.set({ x: 540, y: 1180 });
-  pager.addPersistent(horizon, (_p, v) => {
-    const h = v as { color: string; line: string };
-    sea.data['color'] = h.color;
-    line.data['color'] = h.line;
-  });
+  pager.addPersistent(
+    horizon,
+    onChange(horizon, (v) => {
+      const h = v as { color: string; line: string };
+      sea.data['color'] = h.color;
+      line.data['color'] = h.line;
+    }),
+  );
+
+  // ?paper=rich：残る層（空・山・海）の紙の目は、色の層とは別の 1 枚にして焼く。
+  // 色はめくりの間に補間で変わるが、目は変わらない。目の 1 枚を multiply で、残る層の全部に掛け合わせる。
+  // こうすると、めくりの間は色だけを塗り直せばよい（目を毎フレーム塗り直さない）
+  if (richPaper) {
+    const grain = stage.scene.add(new Plane('persist-grain', { depth: 0.16 }));
+    grain.cache = true;
+    grain.blend = 'multiply';
+    grain.add(new Shape(skyShape.path, grainOnly, 'grain')).set({ x: skyShape.x, y: skyShape.y });
+  }
 }
+
+const grainOnly = material((ctx, path, s) => applyGrain(ctx, path, s, { amount: 0.55 }));
 
 // ---------------------------------------------------------------------------
 // ページの層（残らない）
@@ -194,7 +247,7 @@ function band(pageIndex: number, title: string, body: string, seed: number): Gro
   const paper = g.add(
     new Shape(
       cutPaper(roundRect(820 + pad * 2, h, 6, 0, h / 2), { seed, jitter: 3 }),
-      hardShadow({ fill: '#f3efe6', shadow: 'rgba(60,52,44,0.28)', dx: 6, dy: 8 }),
+      tex(hardShadow({ fill: '#f3efe6', shadow: 'rgba(60,52,44,0.28)', dx: 6, dy: 8 })),
       'paper',
     ),
   );
@@ -217,12 +270,14 @@ function buildPage(
   const r = rng(seed * 7919 + i);
 
   // 中景：地面と、木や岩の代わりの単純な形（下のはみ出しまで届く）
+  // 動かない層（中景・語りの帯・最前景）は焼いておく。キャラの層は待機動作があるので焼かない
   const mid = new Plane(`p${i}:mid`, { depth: 0.35 });
+  mid.cache = true;
   mid
     .add(
       new Shape(
         cutPaper(roundRect(1300, 560, 0), { seed: seed + i * 11, jitter: 5 }),
-        flat({ fill: GROUND[v] as string }),
+        tex(flat({ fill: GROUND[v] as string })),
         'ground',
       ),
     )
@@ -234,7 +289,7 @@ function buildPage(
       .add(
         new Shape(
           cutPaper(ellipse(r.range(70, 130), h / 2), { seed: seed + i * 31 + k }),
-          flat({ fill: MID[(v + k) % 3] as string }),
+          tex(flat({ fill: MID[(v + k) % 3] as string })),
           `bush${k}`,
         ),
       )
@@ -243,6 +298,8 @@ function buildPage(
 
   // キャラの層（基準の層。指と同じ量だけ動く）
   const chars = new Plane(`p${i}:chars`, { depth: 0.6 });
+  // ?cachewrong=1：わざと動く層（待機動作のあるキャラ）を焼く。警告が出ることの確認用
+  chars.cache = cacheWrong;
   for (let k = 0; k < 6; k++) {
     const rig = createSampleFigure({
       seed: seed * 101 + k,
@@ -268,18 +325,20 @@ function buildPage(
   // 語りの帯
   const beat = BEATS[v];
   const bandPlane = new Plane(`p${i}:band`, { depth: 0.8 });
+  bandPlane.cache = true;
   bandPlane.add(
     band(i, `${beat?.day ?? 1}日目${SP}${beat?.title ?? ''}`, beat?.narration ?? '', seed + i * 5),
   );
 
   // 最前景：草の代わりの形（下のはみ出しまで）
   const front = new Plane(`p${i}:front`, { depth: 0.95 });
+  front.cache = true;
   // 手前の地面の帯（中景の地面とは別の紙。下のはみ出しまで）
   front
     .add(
       new Shape(
         cutPaper(roundRect(1300, 420, 0), { seed: seed + i * 13, jitter: 6 }),
-        flat({ fill: FRONT_GROUND[v] as string }),
+        tex(flat({ fill: FRONT_GROUND[v] as string })),
         'front-ground',
       ),
     )
@@ -291,7 +350,7 @@ function buildPage(
       .add(
         new Shape(
           cutPaper(ellipse(r.range(70, 110), h / 2), { seed: seed + i * 53 + k }),
-          torn({ fill: FRONT[(v + k) % 3] as string, edge: '#e8e2d4', roughness: 4 }),
+          tex(torn({ fill: FRONT[(v + k) % 3] as string, edge: '#e8e2d4', roughness: 4 })),
           `grass${k}`,
         ),
       )
@@ -316,7 +375,7 @@ function buildPage(
     const paper = tag.add(
       new Shape(
         cutPaper(roundRect(600, 110, 4), { seed: seed + 99 }),
-        hardShadow({ fill: '#efe9dc', shadow: 'rgba(60,52,44,0.3)', dx: 5, dy: 6 }),
+        tex(hardShadow({ fill: '#efe9dc', shadow: 'rgba(60,52,44,0.3)', dx: 5, dy: 6 })),
         'lock-paper',
       ),
     );
@@ -371,6 +430,8 @@ export default function PagerLab() {
     const canvas = ref.current;
     if (!canvas) return;
     const q = labQuery();
+    richPaper = q.params.get('paper') === 'rich';
+    cacheWrong = q.params.get('cachewrong') === '1';
     const seed = q.seed ?? 1;
     const count = Math.max(1, Math.round(labNumber(q, 'pages', 3)));
     const demo = q.params.get('demo');
@@ -390,7 +451,7 @@ export default function PagerLab() {
       canAdvance: (i) => unlocked || i !== 1,
       ...(q.params.get('reduce') === '1' ? { reducedMotion: true } : {}),
     });
-    persistentPlanes(pager);
+    persistentPlanes(pager, stage);
 
     // 台本の指の位置（見本の動画のための目印）
     const overlay = stage.scene.add(new Plane('finger', { depth: 1 }));
