@@ -1,0 +1,21 @@
+# WP-02b わざと動くものを焼いたときの警告
+# npm run capture が出力したコンソールの警告（console.warn）をそのまま写した。
+# 焼いた部分木（cache を付けた Node）ごと、種類ごとに一度だけ出る（同じものを何度も出さない）。
+
+1) /lab/pager?cachewrong=1&t=0  … キャラの層（待機動作のあるリグ 6 体）に cache を付けた
+   [stage] cache "p1:chars": 中にリグがある（最初は "p1:chars/figure0"）。待機動作で姿が変わり続けるので、焼く効き目がない。動く部分は別の Plane / Group に分けるか、cache を外す（README §17）
+   [stage] cache "p0:chars": 中にリグがある（最初は "p0:chars/figure0"）。待機動作で姿が変わり続けるので、焼く効き目がない。動く部分は別の Plane / Group に分けるか、cache を外す（README §17）
+
+2) /lab/night?cachewrong=1&t=2000  … 光の覆いの層と、人・火・歩く 1 体のいる層（world）に cache を付けた
+   [stage] cache "darkness": 境界の分からない Node（localBounds が null で自分を描くもの）があるので、焼かずに描いている。動く部分は別の Plane / Group に分けるか、cache を外す（README §17）
+   [stage] cache "world": 中に動き（animate）を持つ Node がある（最初は "world/ysort/fire/flameOuter"）。姿が変わるたびに焼き直しになり、変わり続ける間は焼かずに描くので、焼く効き目がない。動く部分は別の Plane / Group に分けるか、cache を外す（README §17）
+   [stage] cache "world": 中にリグがある（最初は "world/ysort/seat0"）。待機動作で姿が変わり続けるので、焼く効き目がない。動く部分は別の Plane / Group に分けるか、cache を外す（README §17）
+   [stage] cache "world": 中で光が読まれた（最初は "world/ysort/walker/armB"）。焼いた絵はその時の姿で止まる（素材が読んだ値の変化は見えない）。動く部分は別の Plane / Group に分けるか、cache を外す（README §17）
+
+3) 単体テスト（packages/stage/test/cache.test.ts）
+   「焼いた中で時刻を読む素材があると、一度だけ警告する」：素材が state.time を読む Shape（名前 blinking）を焼き、
+   2 フレーム描いて console.warn がちょうど 1 回、文面に「時刻」と「blinking」が入ることを確かめている。
+   「大きすぎるときは焼かずに描き、一度だけ警告する」：1 辺の上限を 64 画素にして、大きい紙で 1 回だけ出ることを確かめている。
+
+警告が出ても絵は壊れない：リグ・動きは姿が変わるたびに焼き直し（変わり続ける間は焼かずに描く）になるだけ。
+光の覆いは境界が分からないので焼かずに描く。光を読む素材は、焼いた時の光で止まる（揺らぎが見えなくなる）。

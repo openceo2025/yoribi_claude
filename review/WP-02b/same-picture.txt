@@ -1,0 +1,53 @@
+# WP-02b 同じ絵であることの記録（cache あり／なし）
+# 撮り方：npm run capture（mobile 390x844 DPR2 → 780x1688 px、Chromium 1217 headless）で、同じ URL を
+#   cache=1 と cache=0 で 1 枚ずつ撮った。動いている絵は bench=40 で t の手前から 1/60 秒ずつ描き進めて
+#   （焼く／先に焼く／焼き直しの流れを実際に通して）から、その時刻の絵を撮った。
+# 比べ方：PNG をデコードして RGB の差。max＝いちばん大きい差（0..255）、mean＝平均の差、
+#   >8＝差が 8 を越える画素の割合、PSNR（dB。40 dB 以上で目には同じ、inf は完全一致）。
+
+## cache あり vs なし
+めくり 止まり 1 枚目（progress=0）                     max   1  mean 0.0953  >8 の画素 0.000%  PSNR 58.3 dB
+めくり 止まり 2 枚目（progress=1）                     max   1  mean 0.0978  >8 の画素 0.000%  PSNR 58.2 dB
+めくり 途中（progress=0.5）                         max   1  mean 0.0256  >8 の画素 0.000%  PSNR 64.1 dB
+めくり 動いている（t=917）                             max 140  mean 0.1587  >8 の画素 0.466%  PSNR 38.8 dB
+めくり 動いている（t=2350）                            max  51  mean 0.0978  >8 の画素 0.496%  PSNR 45.3 dB
+紙の目を濃く 止まり                                   max   2  mean 0.1937  >8 の画素 0.000%  PSNR 54.9 dB
+紙の目を濃く 動いている（t=917）                          max 128  mean 0.6246  >8 の画素 0.992%  PSNR 39.0 dB
+夜 段の輪 止まり（t=7800）                            max   1  mean 0.0001  >8 の画素 0.000%  PSNR 91.1 dB
+夜 なめらか 止まり（t=7800）                           max   1  mean 0.0000  >8 の画素 0.000%  PSNR 93.0 dB
+夜 カメラが動いている（t=3000）                          max  14  mean 0.0086  >8 の画素 0.002%  PSNR 64.7 dB
+夜 紙の目を濃く 動いている（t=3000）                       max  65  mean 0.0704  >8 の画素 0.135%  PSNR 50.0 dB
+
+## 光の覆いを速くしたことによる差（WP-02 の作業用キャンバスでの描き方と比べた。cache=0）
+なめらか：直接重ねる（新） vs 作業用キャンバス（WP-02）             max   3  mean 0.4667  >8 の画素 0.000%  PSNR 51.1 dB
+なめらか：半分の細かさ vs 作業用キャンバス（WP-02）               max   2  mean 0.2356  >8 の画素 0.000%  PSNR 54.3 dB
+段の輪：直接重ねる（新） vs 作業用キャンバス（WP-02）              max  28  mean 0.0192  >8 の画素 0.075%  PSNR 55.6 dB
+
+## WP-02 で残した画像との比較（同じ URL）
+cache=0 の 2 枚目 vs WP-02 の flick-100.png      max   0  mean 0.0000  >8 の画素 0.000%  PSNR inf dB
+cache=1 の 2 枚目 vs WP-02 の flick-100.png      max   1  mean 0.0978  >8 の画素 0.000%  PSNR 58.2 dB
+cache=1 の途中 vs WP-02 の flick-050.png         max   1  mean 0.0256  >8 の画素 0.000%  PSNR 64.1 dB
+夜 段の輪 cache=0 vs WP-02 night-rings.png       max  28  mean 0.0549  >8 の画素 0.139%  PSNR 53.5 dB
+夜 段の輪（前の覆い）vs WP-02 night-rings.png          max  16  mean 0.0358  >8 の画素 0.063%  PSNR 57.6 dB
+夜 なめらか（前の覆い）vs WP-02 night.png               max  11  mean 0.0244  >8 の画素 0.010%  PSNR 60.5 dB
+
+## 読み方
+- 止まっている絵は、どれも max 1〜2（丸めの差）。目では区別できない。
+  cache=0 の 2 枚目は WP-02 の flick-100.png と画素まで一致（焼かない道は前と同じ）。
+- めくりが動いている途中の絵だけ、画素の 0.5〜1% で大きい差（max 140）が出る。
+  moving-edge-crop.png（左 cache=1、中 cache=0、右 差を 4 倍）で見ると、差は文字と紙の縁の 1 画素の輪郭だけ。
+  焼いた画像は置く位置をデバイス画素に丸める（にじませないため）ので、焼かずに描いた絵（端数の位置に
+  なめらかに描く）とは、動いている間だけ最大 0.5 デバイス画素（0.25 CSS px）ずれる。にじみはない。
+  止まると焼き直して端数を合わせるので、止まった絵は一致する（上の「止まり」の行）。
+- 夜の動いている絵（カメラが動く）は max 14、0.002%。木と岩は 1 本ずつ焼いて丸めて置くため、同じ理由。
+- 紙の目を濃くした夜（rich）の 0.135% も同じ（細かい目の輪郭が 0.5 画素ずれる）。
+- 光の覆い：なめらかは max 3（グラデーションの丸め）、段の輪は max 28 が 0.075%
+  （輪の縁のアンチエイリアスが、重ね方を変えた分だけ違う）。形と色は同じ。night-compare.png で確認。
+- 同じ URL は同じ絵（別のブラウザ起動で 2 回撮って RGBA の MD5 が一致。cache=1）：
+  /lab/pager?demo=flick&t=917&bench=40&cache=1   81f16fcff0a46e14d7db3850e8b6e140（2 回とも）
+  /lab/pager?progress=1&freeze=1&cache=1          aa4155769ab8e98905e57ad9564f4f49（2 回とも）
+  /lab/night?t=3000&bench=40&light=rings&cache=1  4002f4ae014bd150e58739ec8dc48fb0（2 回とも）
+  /lab/night?t=7800&freeze=1&light=smooth&cache=1 43440907dbf405a637a10b2dfcd3a33e（2 回とも）
+- WP-01 の再現性（review/WP-01/determinism.txt の URL）も同じハッシュのまま：
+  rig 6ac1b3891479bcf9b22abffcb183c086（seek と advance の両方）、paper photo c10a6fb5db8e14b393d9ee098f156e59、
+  paper materials 4549de12dacbd6058a4fbe0131b9e120。
