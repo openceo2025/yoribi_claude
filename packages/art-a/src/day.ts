@@ -993,9 +993,9 @@ function page2(ctx: DayContext): Plane[] {
   place(mateoF, 330, 1560, 1.25, 0);
   place(amaraF, 520, 1540, 1.25, 1);
   place(noorF, 900, 1580, 1.18, 2);
-  place(lukaF, 240, 1880, 1.45, 3);
-  place(soyonF, 480, 1900, 1.45, 4);
-  place(futaF, 700, 1870, 1.48, 5);
+  place(lukaF, 230, 1900, 1.62, 3);
+  place(soyonF, 490, 1930, 1.62, 4);
+  place(futaF, 750, 1900, 1.66, 5);
   const shiver = (r: Rig, pose: typeof POSES.cold, i: number) => {
     r.play(pose, { at: 0 });
     r.boil = { angle: 1.6, offset: 2.4 }; // 寒さで震える（コマごとの置き直しを強く）
@@ -1030,7 +1030,8 @@ export function createDay(stage: Stage, ctx: DayContext): Pager {
     { persist: PERSIST[0] as Record<string, Interpolatable>, build: () => page1(ctx) },
     { persist: PERSIST[1] as Record<string, Interpolatable>, build: () => page2(ctx) },
   ];
-  const pager = new Pager(stage, { pages });
+  // 層を大きく流して、めくりの途中で遠景（空・太陽・島・海）がのぞく時間を長くする
+  const pager = new Pager(stage, { pages, config: { farDistance: 1.45, nearDistance: 1.95 } });
   persistent(pager, ctx.seed);
   return pager;
 }
