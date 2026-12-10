@@ -124,6 +124,11 @@ export interface NightPaperOptions {
   shadow?: boolean;
   /** 影の最大の長さ（単位） */
   reach?: number;
+  /**
+   * 'split'（既定）：光の側の半分に明るい紙を重ねる（木や岩）。
+   * 'whole'：紙 1 枚ごと、光の強さで明るい紙へ寄せる（キャラの小さな部品。顔を割らない）
+   */
+  mode?: 'split' | 'whole';
 }
 
 /** 夜の色紙：暗い地の色 → 火の側の半分を明るい紙で → 火と反対側へ硬い影。 */
@@ -134,7 +139,7 @@ export function nightCut(fill: string, o: NightPaperOptions): Material {
     const p = s.path2d(path);
     const l = read(s);
     if (o.shadow !== false && l && l.intensity > 0.02) {
-      const len = 10 + reach * Math.min(1, l.distance);
+      const len = o.mode === 'whole' ? reach : 10 + reach * Math.min(1, l.distance);
       const [dx, dy] = s.worldVectorToLocal(-l.dirX * len, -l.dirY * len * 0.55);
       ctx.save();
       ctx.globalAlpha *= Math.min(1, 0.3 + l.intensity);
@@ -146,6 +151,12 @@ export function nightCut(fill: string, o: NightPaperOptions): Material {
     ctx.fillStyle = fill;
     ctx.fill(p, 'evenodd');
     if (!l || l.intensity <= 0.03) return;
+    if (o.mode === 'whole') {
+      ctx.globalAlpha *= Math.min(0.9, l.intensity * 1.1);
+      ctx.fillStyle = o.lit;
+      ctx.fill(p, 'evenodd');
+      return;
+    }
     const [dx, dy] = s.worldVectorToLocal(l.dirX, l.dirY);
     const len = Math.hypot(dx, dy) || 1;
     const b = pathBounds(path);

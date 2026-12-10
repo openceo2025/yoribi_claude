@@ -55,7 +55,7 @@ export const NIGHT = {
   ground: '#4a2f2a',
   clearing: '#5e3b2c',
   far: '#3a2734',
-  dark: 'rgba(36, 18, 30, 0.86)',
+  dark: 'rgba(44, 22, 34, 0.84)',
   levels: [
     'rgba(58, 28, 34, 0.70)',
     'rgba(96, 44, 34, 0.48)',
