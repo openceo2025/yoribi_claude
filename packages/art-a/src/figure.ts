@@ -187,6 +187,8 @@ export interface FigureOptions {
   /** 素材を作る（夜は光を読む素材に替える） */
   paper?: (o: WashiOptions) => Material;
   idle?: boolean;
+  /** 頭（髪・顔）にも paper を使うか。既定 false（夜の光の重ねは服と手足だけ） */
+  paperHead?: boolean;
 }
 
 function translate(path: ReturnType<typeof oval>, dx: number, dy: number) {
@@ -217,6 +219,7 @@ function happyEye(): ReturnType<typeof oval> {
 export function figureDef(o: FigureOptions): RigDef {
   const L = o.look;
   const paper = o.paper ?? washi;
+  const headPaper = o.paperHead ? paper : washi;
   const self = L.self === true;
   const sd = (k: string) => hash(o.seed, k);
   // 自分のキャラは、縁の白（台紙）が太い
@@ -288,14 +291,20 @@ export function figureDef(o: FigureOptions): RigDef {
       name: 'hair',
       bone: 'neck',
       path: hairPath,
-      material: paper({ fill: L.hair.color, rough: 7, rim: 3.4, seed: sd('hair'), ...mount }),
+      material: headPaper({ fill: L.hair.color, rough: 7, rim: 3.4, seed: sd('hair'), ...mount }),
       z: 2,
     },
     {
       name: 'hairBack',
       bone: 'neck',
       path: backPath,
-      material: paper({ fill: L.hair.color, rough: 7, rim: 3.4, seed: sd('hairBack'), ...mount }),
+      material: headPaper({
+        fill: L.hair.color,
+        rough: 7,
+        rim: 3.4,
+        seed: sd('hairBack'),
+        ...mount,
+      }),
       z: 2,
       visible: false,
     },
@@ -396,7 +405,7 @@ export function figureDef(o: FigureOptions): RigDef {
       { name: 'handR', bone: 'armR', x: 0, y: 60, z: 6 },
       { name: 'hat', bone: 'neck', x: 0, y: HEAD_Y, z: 4 },
       { name: 'chest', bone: 'torso', x: 0, y: -96, z: 1 },
-      { name: 'side', bone: 'torso', x: 0, y: -40, z: 1 },
+      { name: 'side', bone: 'torso', x: 0, y: -40, z: 0.5 },
     ],
   };
 }
@@ -597,15 +606,16 @@ export const POSES = {
   sit: sitWith({ bones: { armL: -10, armR: 10 } }),
   /** 見上げて指さす（左腕を左上へ） */
   pointUpLeft: {
-    root: { angle: -4 },
+    root: { angle: 5 },
     bones: {
-      armL: 150,
+      armL: { angle: 130, sy: 1.4, x: -8, y: 4 },
       armR: -30,
       neck: -10,
       look: { x: -8, y: -9 },
       legR: -8,
       legL: 4,
     },
+    order: { armL: 4 },
   } as Pose,
   /** 腹をおさえて座りこむ */
   hungry: sitWith({
@@ -655,7 +665,15 @@ export const POSES = {
   /** 両手を上げて掲げる */
   raise: {
     root: { y: -6 },
-    bones: { armL: 158, armR: -158, neck: -5, look: { y: -7 }, legL: 6, legR: -6 },
+    bones: {
+      armL: { angle: 122, sy: 1.15 },
+      armR: { angle: -122, sy: 1.15 },
+      neck: -5,
+      look: { y: -7 },
+      legL: 6,
+      legR: -6,
+    },
+    order: { armL: 4, armR: 4 },
     show: { eyeL: false, eyeR: false, eyeLh: true, eyeRh: true },
   } as Pose,
   /** 寒くて自分を抱く */

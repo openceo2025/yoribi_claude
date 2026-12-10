@@ -8,4 +8,7 @@ export * from './figure.ts';
 export * from './cast.ts';
 export * from './text.ts';
 export * from './cast-sheet.ts';
+export * from './photo.ts';
+export * from './day.ts';
+export * from './night.ts';
 export * from './lab.ts';

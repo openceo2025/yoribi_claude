@@ -312,8 +312,9 @@ function drawLit(
   const shift = Math.min(b.width, b.height) * 0.1;
   ctx.save();
   ctx.clip(s.path2d(sh.rim), 'evenodd');
-  ctx.globalAlpha *= Math.min(0.75, l.intensity * (lit.strength ?? 0.9));
-  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha *= Math.min(0.6, l.intensity * (lit.strength ?? 0.9));
+  // 色を消さないよう、明るい紙を「スクリーン」で重ねる
+  ctx.globalCompositeOperation = 'screen';
   ctx.fillStyle = lit.color;
   ctx.translate(cx + (dx / len) * shift, cy + (dy / len) * shift);
   ctx.rotate(Math.atan2(dy, dx));
