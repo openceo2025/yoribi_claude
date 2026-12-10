@@ -1,0 +1,151 @@
+# WP-03G 確認用ページの確認（仮の素材（.gate-mock）で、画像・動画・準備中が混ざった状態）
+# Playwright 1.59.1 / Chromium headless、スマホ 390x844・DPR 2・タッチ。
+# 配信: http://127.0.0.1:5185/x/y/z/index.html（深い階層の下）
+# CSP: default-src 'self' data: blob:; base-uri 'none'; object-src 'none'; form-action 'none'
+# 素材: .gate-mock/review/WP-03*（確認用の仮の素材）
+# 出力: 133 ファイル、4.35 MB、公開 1 回
+
+1. 見比べる面
+  title: YORIBI 絵の方向 3 案
+  claude:search: 116 字
+  => OK  <title> が短い名前
+  => OK  claude:search が 600 字以内
+  => OK  ページ全体が横にスクロールしない（scrollWidth 390 ≤ 幅 390）
+  => OK  帯 9 本、絵 27 枚（9 場面 × 3 案）
+  => OK  同梱のフォント（Zen Maru Gothic）が使える。地の色 rgb(239, 232, 218)
+  「触ってみる」の部品: 30 個。準備中の紙: 19 枚
+  => OK  壊れた画像 0 枚（画像 8 枚、動画 1 本）
+  => OK  無い素材はすべて「準備中」の紙（19 枚）。画像・動画・準備中で 27 枠を埋める
+  準備中: b/cast.png a/day1-after.png b/day1-after.png c/day1-after.png a/day2.png c/day2.png b/night.png c/night.png a/night-wide.png b/night-wide.png c/night-wide.png b/flick.mp4 c/flick.mp4 a/place.mp4 b/place.mp4 c/place.mp4 a/night.mp4 b/night.mp4 c/night.mp4
+
+2. 横に送る帯（六人の帯。CDP の Input.dispatchTouchEvent で本物のタッチ）
+  はじめ: scrollLeft=0、幅=390、いま=a（指は y=297 の高さ）
+  => OK  はじめは A
+  左へ 240px 送る → scrollLeft=390、いま=b
+    離したあと 100ms おきの scrollLeft: 225 225 225 225 372 390 390 390 390 390
+  => OK  1 枚ぶんで止まり、いまの案が B と出る
+  少しだけ（50px）送って離す → scrollLeft=390、いま=b
+  => OK  途中では止まらず、B に戻る
+  強く 370px はじく → scrollLeft=780、いま=c
+  => OK  1 枚ずつ止まる（scroll-snap-stop: always。B を飛ばさず C）
+  => OK  「前へ」で B（scrollLeft=390）
+  => OK  → キーで C（scrollLeft=780）
+  => OK  ← キーで B（scrollLeft=390）
+  => OK  横に送っても縦の位置は動かない（366 → 366）
+  => OK  帯を送ったあとも、ページ全体は横にスクロールしない
+
+3. 触る面（「触ってみる」→ 切り替え → 閉じる）
+  hash=#a-day、__labQuery=""、canvas 390x844
+  => OK  「触ってみる」で触る面が開き、hash に写る
+  => OK  見本画面が画面いっぱい
+  => OK  下のページは止まっている（inert、overflow hidden）
+  => OK  切り替えの部品 7 個、すべて 44px 以上（A 44x44、B 44x44、C 44x44、昼 44x44、夜 44x44、六人 48x44、閉じる 63x44）
+  部品の下端 50px（画面の高さ 844px の上の端だけ）
+  => OK  切り替え → #a-night（__labQuery="demo=night"、載っている見本 style-a?demo=night、canvas 1 枚）
+  => OK  切り替え → #b-night（__labQuery="demo=night"、載っている見本 style-b?demo=night、canvas 1 枚）
+  => OK  切り替え → #b-cast（__labQuery="scene=cast"、載っている見本 style-b?scene=cast、canvas 1 枚）
+  => OK  切り替え → #c-cast（__labQuery="scene=cast"、載っている見本 style-c?scene=cast、canvas 1 枚）
+  => OK  切り替え → #c-day（__labQuery=""、載っている見本 style-c?、canvas 1 枚）
+  => OK  閉じると見比べる面へ戻る（hash=#compare）
+  => OK  縦の位置も元のまま（1385 → 1385）
+  => OK  ブラウザの「戻る」で触る面が閉じる（#b-day → #compare）
+  => OK  Esc で閉じる
+
+4. hash で直接開く
+  => OK  #compare → 見比べる面
+  => OK  #a-day → style-a?
+  => OK  #b-night → style-b?demo=night
+  => OK  #c-cast → style-c?scene=cast
+  => OK  #pager → pager?
+
+5. 触る面の中での本物のタッチのドラッグ → gesture.txt
+  6 項目、NG 0
+
+6. sandbox 付きの iframe の中（参考）
+  => OK  sandbox="allow-scripts allow-same-origin"：#b-day で開き、閉じて見比べる面へ戻る 
+  => OK  sandbox="allow-scripts"：#b-day で開き、閉じて見比べる面へ戻る 
+
+7. 通信とエラー（このページで開いたすべてのタブ）
+  => OK  外部への通信 0 件（要求の総数 341）
+  => OK  コンソールのエラーと pageerror 0 件
+  => OK  読み込みの失敗 0 件
+  => OK  CSP の違反 0 件
+
+結果：すべて OK
+
+
+# WP-03G 確認用ページの確認（本番の素材（review/WP-03*。いまは 3 案とも未着））
+# Playwright 1.59.1 / Chromium headless、スマホ 390x844・DPR 2・タッチ。
+# 配信: http://127.0.0.1:5185/x/y/z/index.html（深い階層の下）
+# CSP: default-src 'self' data: blob:; base-uri 'none'; object-src 'none'; form-action 'none'
+# 素材: review/WP-03*
+# 出力: 125 ファイル、2.76 MB、公開 1 回
+
+1. 見比べる面
+  title: YORIBI 絵の方向 3 案
+  claude:search: 116 字
+  => OK  <title> が短い名前
+  => OK  claude:search が 600 字以内
+  => OK  ページ全体が横にスクロールしない（scrollWidth 390 ≤ 幅 390）
+  => OK  帯 9 本、絵 27 枚（9 場面 × 3 案）
+  => OK  同梱のフォント（Zen Maru Gothic）が使える。地の色 rgb(239, 232, 218)
+  「触ってみる」の部品: 30 個。準備中の紙: 27 枚
+  => OK  壊れた画像 0 枚（画像 1 枚、動画 0 本）
+  => OK  無い素材はすべて「準備中」の紙（27 枚）。画像・動画・準備中で 27 枠を埋める
+  準備中: a/cast.png b/cast.png c/cast.png a/day1.png b/day1.png c/day1.png a/day1-after.png b/day1-after.png c/day1-after.png a/day2.png b/day2.png c/day2.png a/night.png b/night.png c/night.png a/night-wide.png b/night-wide.png c/night-wide.png a/flick.mp4 b/flick.mp4 c/flick.mp4 a/place.mp4 b/place.mp4 c/place.mp4 a/night.mp4 b/night.mp4 c/night.mp4
+
+2. 横に送る帯（六人の帯。CDP の Input.dispatchTouchEvent で本物のタッチ）
+  はじめ: scrollLeft=0、幅=390、いま=a（指は y=298 の高さ）
+  => OK  はじめは A
+  左へ 240px 送る → scrollLeft=390、いま=b
+    離したあと 100ms おきの scrollLeft: 225 317 390 390 390 390 390 390 390 390
+  => OK  1 枚ぶんで止まり、いまの案が B と出る
+  少しだけ（50px）送って離す → scrollLeft=390、いま=b
+  => OK  途中では止まらず、B に戻る
+  強く 370px はじく → scrollLeft=780、いま=c
+  => OK  1 枚ずつ止まる（scroll-snap-stop: always。B を飛ばさず C）
+  => OK  「前へ」で B（scrollLeft=390）
+  => OK  → キーで C（scrollLeft=780）
+  => OK  ← キーで B（scrollLeft=390）
+  => OK  横に送っても縦の位置は動かない（330 → 330）
+  => OK  帯を送ったあとも、ページ全体は横にスクロールしない
+
+3. 触る面（「触ってみる」→ 切り替え → 閉じる）
+  hash=#a-day、__labQuery=""、canvas 390x844
+  => OK  「触ってみる」で触る面が開き、hash に写る
+  => OK  見本画面が画面いっぱい
+  => OK  下のページは止まっている（inert、overflow hidden）
+  => OK  切り替えの部品 7 個、すべて 44px 以上（A 44x44、B 44x44、C 44x44、昼 44x44、夜 44x44、六人 48x44、閉じる 63x44）
+  部品の下端 50px（画面の高さ 844px の上の端だけ）
+  => OK  切り替え → #a-night（__labQuery="demo=night"、載っている見本 style-a?demo=night、canvas 1 枚）
+  => OK  切り替え → #b-night（__labQuery="demo=night"、載っている見本 style-b?demo=night、canvas 1 枚）
+  => OK  切り替え → #b-cast（__labQuery="scene=cast"、載っている見本 style-b?scene=cast、canvas 1 枚）
+  => OK  切り替え → #c-cast（__labQuery="scene=cast"、載っている見本 style-c?scene=cast、canvas 1 枚）
+  => OK  切り替え → #c-day（__labQuery=""、載っている見本 style-c?、canvas 1 枚）
+  => OK  閉じると見比べる面へ戻る（hash=#compare）
+  => OK  縦の位置も元のまま（983 → 983）
+  => OK  ブラウザの「戻る」で触る面が閉じる（#b-day → #compare）
+  => OK  Esc で閉じる
+
+4. hash で直接開く
+  => OK  #compare → 見比べる面
+  => OK  #a-day → style-a?
+  => OK  #b-night → style-b?demo=night
+  => OK  #c-cast → style-c?scene=cast
+  => OK  #pager → pager?
+
+5. 触る面の中での本物のタッチのドラッグ → gesture.txt
+  6 項目、NG 0
+
+6. sandbox 付きの iframe の中（参考）
+  => OK  sandbox="allow-scripts allow-same-origin"：#b-day で開き、閉じて見比べる面へ戻る 
+  => OK  sandbox="allow-scripts"：#b-day で開き、閉じて見比べる面へ戻る 
+
+7. 通信とエラー（このページで開いたすべてのタブ）
+  => OK  外部への通信 0 件（要求の総数 251）
+  => OK  コンソールのエラーと pageerror 0 件
+  => OK  読み込みの失敗 0 件
+  => OK  CSP の違反 0 件
+
+結果：すべて OK
+
