@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   breakLines,
+  breakLinesByChar,
+  phraseUnits,
+  wordUnits,
   Camera,
   clampCenter,
   clusters,
@@ -105,12 +108,12 @@ describe('折り返しと禁則', () => {
   });
 
   it('句点がちょうど行頭に来る幅では、前の文字と一緒に送る（追い出し）', () => {
-    const lines = breakLines('あいうえお。かき', 50, mono).map((l) => l.text);
+    const lines = breakLinesByChar('あいうえお。かき', 50, mono).map((l) => l.text);
     expect(lines).toEqual(['あいうえ', 'お。かき']);
   });
 
   it('行末に開き括弧を置かない', () => {
-    const lines = breakLines('あいう「えお」', 40, mono).map((l) => l.text);
+    const lines = breakLinesByChar('あいう「えお」', 40, mono).map((l) => l.text);
     expect(lines[0]).toBe('あいう');
     expect(lines[1]?.startsWith('「')).toBe(true);
   });
@@ -124,6 +127,41 @@ describe('折り返しと禁則', () => {
   it('幅を越える長い単語は割る。改行文字で改行する', () => {
     const lines = breakLines('abcdefghijkl\nxy', 50, mono).map((l) => l.text);
     expect(lines).toEqual(['abcde', 'fghij', 'kl', 'xy']);
+  });
+
+  it('句読点の直後だけで折って全行が収まるなら、そう折る', () => {
+    const text = 'ここがどこか、まだ誰も知らない。';
+    expect(phraseUnits(text)).toEqual(['ここがどこか、', 'まだ誰も知らない。']);
+    expect(breakLines(text, 100, mono).map((l) => l.text)).toEqual([
+      'ここがどこか、',
+      'まだ誰も知らない。',
+    ]);
+    // 2 つの句が 1 行に入るなら詰める
+    expect(breakLines('はい。いいえ。', 80, mono).map((l) => l.text)).toEqual(['はい。いいえ。']);
+    // 閉じ括弧は句読点と一緒に前の句へ
+    expect(phraseUnits('「来た。」と言う')).toEqual(['「来た。」', 'と言う']);
+  });
+
+  it('句が収まらないときは語で折り、語の途中（誰／も、覚／めた）では折らない', () => {
+    const text = '波の音で目が覚めた。ここがどこか、まだ誰も知らない。';
+    const lines = breakLines(text, 90, mono).map((l) => l.text);
+    expect(lines.join('')).toBe(text);
+    for (const l of lines) expect(mono(l)).toBeLessThanOrEqual(90);
+    const joined = lines.join('|');
+    expect(joined).not.toContain('誰|も');
+    expect(joined).not.toContain('覚|め');
+    expect(wordUnits('まだ誰も知らない。')).toEqual(['まだ', '誰も', '知らない。']);
+  });
+
+  it('語より長いものだけ文字単位＋禁則で割る。改行文字は必ず改行', () => {
+    const lines = breakLines('海。あいうえおかきくけこさしすせそ。', 50, mono).map((l) => l.text);
+    expect(lines.join('')).toBe('海。あいうえおかきくけこさしすせそ。');
+    for (const l of lines.slice(1)) expect(NO_START.has(Array.from(l)[0] ?? '')).toBe(false);
+    for (const l of lines) expect(mono(l)).toBeLessThanOrEqual(50);
+    expect(breakLines('ひと。\nふた。', 200, mono).map((l) => l.text)).toEqual([
+      'ひと。',
+      'ふた。',
+    ]);
   });
 
   it('字間は 1 書記素ごとに足す', () => {

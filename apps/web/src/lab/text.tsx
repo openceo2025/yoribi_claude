@@ -1,6 +1,6 @@
 // /lab/text … TextBlock の見本（WP-02）。
 //
-//   日本語の折り返しと禁則（左：禁則なしの比較、右：TextBlock）、英語、傾けた帯、大きさ 3 種。
+//   日本語の折り返しと禁則（左：禁則なしの比較、右：TextBlock。句読点 → 語 → 文字の順で折る）、英語、傾けた帯、大きさ 3 種。
 //   帯の紙は Shape と素材。TextBlock は文字だけを受け持ち、寸法（measure）を返して帯を合わせる。
 //   共通：t、freeze=1、seed、debug、bench（labkit.ts）
 //
@@ -141,7 +141,7 @@ export default function TextLab() {
       const jp = `${BEATS[0]?.narration ?? ''}${BEATS[1]?.narration ?? ''}「${BEATS[2]?.title ?? ''}」を探す。`;
       const W = 420;
       const capA = caption('禁則なし（比較）');
-      const capB = caption('TextBlock（禁則あり）');
+      const capB = caption('TextBlock（句読点・語で折る）');
       blocks.push(capA, capB);
       add(capA, 60, 0);
       add(capB, 570, 0);
@@ -153,21 +153,21 @@ export default function TextLab() {
       // 幅の目安線
       add(
         new Shape(
-          cutPaper(roundRect(2, 420), { seed: 2, jitter: 0 }),
+          cutPaper(roundRect(2, 480), { seed: 2, jitter: 0 }),
           flat({ fill: '#c9b9aa' }),
           'guideA',
         ),
         60 + W,
-        260,
+        290,
       );
       add(
         new Shape(
-          cutPaper(roundRect(2, 420), { seed: 3, jitter: 0 }),
+          cutPaper(roundRect(2, 480), { seed: 3, jitter: 0 }),
           flat({ fill: '#c9b9aa' }),
           'guideB',
         ),
         570 + W,
-        260,
+        290,
       );
 
       // 2. 英語（単語で折り返す）と、中央揃え
@@ -240,7 +240,7 @@ export default function TextLab() {
     const all = BEATS.slice(0, 6)
       .flatMap((b) => [b.narration, b.title])
       .join('');
-    const sample = `${all}TextBlock — ${FAMILY}（同梱）禁則なし比較あり English word wrap centered 傾けた帯寸法を測って紙を合わせる大きさ設計空間の単位字間行間ひとつの火に寄る。「」0123456789/+.,`;
+    const sample = `${all}TextBlock — ${FAMILY}（同梱）禁則なし比較あり句読点語で折る English word wrap centered 傾けた帯寸法を測って紙を合わせる大きさ設計空間の単位字間行間ひとつの火に寄る。「」0123456789/+.,`;
     const before = Promise.all(
       [24, 28, 30, 34, 38, 40, 42, 44, 72].map((size) => loadFontFor(style(size), sample)),
     ).then(() => {

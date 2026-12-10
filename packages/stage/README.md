@@ -637,9 +637,16 @@ await text.whenReady(); // 描く文字のぶんのフォントの読み込み�
 const { boxWidth, height, lines } = text.measure(); // 帯の紙を文字に合わせる
 ```
 
-- 文字は横書き。`width` を指定すると折り返す。日本語は `Intl.Segmenter`（書記素）で分け、禁則
-  （行頭に `、。」）！？ー` や小さい仮名を置かない、行末に `「（` を置かない）を守る。英語は単語で折り返す。
-  改行文字でも改行する。`maxLines` を越えたら末尾を `…` にする。
+- 文字は横書き。`width` を指定すると折り返す。折り方は次の優先順位（段落ごと）：
+  1. 文字列の中の改行文字（`\n`）では必ず改行する。語りの行を決めたいときは、文に `\n` を入れる。
+  2. 句読点（`。、！？`）の直後だけで折って全行が幅に収まるなら、そう折る（絵本のような、意味の切れ目での改行）。
+     1 行に入るだけ句を詰める。
+  3. 収まらなければ、語の区切り（`Intl.Segmenter` の `word`）で折る。日本語の語の区切りは細かい（「誰／も」）ので、
+     ひらがなだけの語（助詞・送り仮名）と、漢字や片仮名の続きは前の語につなぎ、文節に近い単位にする
+     （「まだ／誰も／知らない。」）。英語は単語で折る。
+  4. それでも幅を越える長い語だけ、文字単位で折る。
+     どの段でも禁則（行頭に `、。」）！？ー` や小さい仮名を置かない、行末に `「（` を置かない）を守る。
+     `maxLines` を越えたら末尾を `…` にする。
 - `style`：`family`、`size`（設計空間の単位）、`weight`、`lineHeight`（倍率）、`letterSpacing`（単位）、
   `align`（`left` / `center` / `right`）、`color`。原点は `anchorX` / `anchorY`（既定は左上）。
 - 位置・回転・不透明度は他の Node と同じ。拡大されても画面の画素で描くのでにじまない。
@@ -649,7 +656,8 @@ const { boxWidth, height, lines } = text.measure(); // 帯の紙を文字に合�
   `loadFontFor(style, 文字列)` で全部の文字を読んでおく（`/lab/pager` がそうしている）。
 - フォントが見つからない（同梱していない）ときは描かない（`failed = true`、コンソールに警告）。代わりのフォントでは描かない。
 - 帯の紙（背景）は Shape と素材で作る。TextBlock は文字だけ。
-- 折り返しの純関数：`breakLines(text, width, measure, letterSpacing)`、`clusters`、`NO_START`、`NO_END`。
+- 折り返しの純関数：`breakLines(text, width, measure, letterSpacing)`（上の優先順位）、`breakLinesByChar`（文字単位＋禁則だけ）、
+  `phraseUnits`（句）、`wordUnits`（文節に近い語）、`clusters`、`NO_START`、`NO_END`。
 
 ## 16. 書き出し（画像・縦動画）
 

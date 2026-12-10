@@ -95,7 +95,7 @@ const PERSIST: Record<string, Interpolatable>[] = [
   },
   {
     sky: { top: '#aec3cd', bottom: '#e5e7dd' },
-    sun: { x: 560, y: 300, r: 95, color: '#f4edcf' },
+    sun: { x: 600, y: 610, r: 95, color: '#f4edcf' },
     mountains: { color: '#9aa4a3' },
     horizon: { color: '#8fa5aa', line: '#c3cfcd' },
   },
