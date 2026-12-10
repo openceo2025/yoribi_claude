@@ -1,0 +1,10 @@
+a-day: ok; requests 73; errors 0; cancelled video preloads 9
+a-night: ok; requests 73; errors 0; cancelled video preloads 9
+a-cast: ok; requests 73; errors 0; cancelled video preloads 9
+b-day: ok; requests 61; errors 0; cancelled video preloads 9
+b-night: ok; requests 58; errors 0; cancelled video preloads 9
+b-cast: ok; requests 58; errors 0; cancelled video preloads 9
+c-day: ok; requests 64; errors 0; cancelled video preloads 9
+c-night: ok; requests 61; errors 0; cancelled video preloads 9
+c-cast: ok; requests 63; errors 0; cancelled video preloads 9
+RESULT: all nine views clean

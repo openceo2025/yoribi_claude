@@ -47,7 +47,7 @@ export interface ServeOptions {
 
 function framePage(prefix: string, sandbox: string, hash: string): string {
   const attr = sandbox === 'none' ? '' : ` sandbox="${sandbox.split('+').join(' ')}"`;
-  return `<!doctype html><meta charset="utf-8"><title>frame</title>
+  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>frame</title>
 <style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%;display:block}</style>
 <iframe id="f"${attr} src="${prefix}index.html${hash ? `#${hash}` : ''}"></iframe>`;
 }
