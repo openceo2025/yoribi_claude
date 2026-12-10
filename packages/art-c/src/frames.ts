@@ -39,7 +39,7 @@ export const printPhotoStyle: PhotoStyle = {
     ctx.fillStyle = INKS.Y;
     ctx.fillRect(-w / 2, -h / 2, w, h);
     ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = 0.75;
+    ctx.globalAlpha = 0.3;
     const sp = speckFill(ctx, s);
     if (sp) {
       ctx.fillStyle = sp;

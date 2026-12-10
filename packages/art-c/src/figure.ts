@@ -29,6 +29,9 @@ import { carve, lobed } from './shapes.ts';
 
 export const HEAD_R = 66;
 
+/** 見本画面の指定で変える設定（?cheeks=1） */
+export const FIGURE_SETTINGS = { cheeks: false };
+
 export const SKINS = {
   /** 明るい桃 */
   peach: [{ ink: 'K', a: 0.5 }],
@@ -158,8 +161,13 @@ export const CAST: readonly Look[] = [
     skin: 'chestnut',
     hair: 'swoop',
     hairInk: [{ ink: 'N', a: 0.9 }],
-    body: 'tunic',
-    bodyInk: [{ ink: 'Y' }, { ink: 'B', a: 0.8 }],
+    body: 'bell',
+    bodyInk: [
+      { ink: 'Y' },
+      { ink: 'B', a: 0.8 },
+      { ink: 'R', a: 0.85, pattern: { kind: 'dots', spacing: 34, r: 8 } },
+    ],
+    sleeveInk: [{ ink: 'Y' }, { ink: 'B', a: 0.8 }],
     legInk: [{ ink: 'R', a: 0.9 }],
     item: 'shell',
   },
@@ -168,13 +176,17 @@ export const CAST: readonly Look[] = [
     skin: 'cream',
     hair: 'bun',
     hairInk: [{ ink: 'N' }, { ink: 'B', a: 0.4 }],
-    body: 'bell',
+    body: 'tunic',
     bodyInk: [
-      { ink: 'K', a: 0.85 },
-      { ink: 'R', pattern: { kind: 'dots', spacing: 34, r: 8 } },
+      { ink: 'K', a: 0.7 },
+      { ink: 'Y', a: 0.55 },
+      { ink: 'B', a: 0.75, pattern: { kind: 'stripesV', spacing: 40, width: 12 } },
     ],
-    sleeveInk: [{ ink: 'K', a: 0.85 }],
-    legInk: [{ ink: 'N', a: 0.85 }],
+    sleeveInk: [
+      { ink: 'K', a: 0.7 },
+      { ink: 'Y', a: 0.55 },
+    ],
+    legInk: [{ ink: 'B', a: 0.9 }],
     item: 'berries',
   },
   {
@@ -246,8 +258,8 @@ function skinLayers(look: Look): InkLayer[] {
 /** 姿（Look）からリグの定義を作る。 */
 export function figureDef(look: Look, seed: number, knockout = true): RigDef {
   const s = (k: string) => hash(seed, k);
-  const P = (layers: readonly InkLayer[]): Material =>
-    print(layers, knockout ? { base: 'over' } : {});
+  const P = (layers: readonly InkLayer[], grain = 1): Material =>
+    print(layers, knockout ? { base: 'over', grain } : { grain });
   // 目と鼻は肌の上に刷り重ねる（白抜きにしない）
   const O = (layers: readonly InkLayer[]): Material => print(layers);
   const skin = skinLayers(look);
@@ -257,10 +269,10 @@ export function figureDef(look: Look, seed: number, knockout = true): RigDef {
     ...sleeve.map((l) => ({ ...l, pattern: { kind: 'band', from: 0, to: 0.66 } as Pattern })),
     ...skin.map((l) => ({ ...l, pattern: { kind: 'band', from: 0.66, to: 1 } as Pattern })),
   ];
-  // ほお（目の外側の下に、ごく薄い朱）
-  const headInk: InkLayer[] = [
-    ...skin,
-    {
+  // ほお（目の外側の下に、ごく薄い朱）。決まり（目・目・鼻）の外なので、既定は無し（?cheeks=1 で出す）
+  const headInk: InkLayer[] = [...skin];
+  if (FIGURE_SETTINGS.cheeks)
+    headInk.push({
       ink: 'R',
       a: 0.2,
       pattern: {
@@ -270,8 +282,7 @@ export function figureDef(look: Look, seed: number, knockout = true): RigDef {
           [40, 34, 13, 9],
         ],
       },
-    },
-  ];
+    });
   return {
     bones: BONES,
     parts: [
@@ -314,14 +325,14 @@ export function figureDef(look: Look, seed: number, knockout = true): RigDef {
         name: 'head',
         bone: 'head',
         path: carve(circle(HEAD_R), s('head'), { amp: 1.4 }),
-        material: P(headInk),
+        material: P(headInk, 0.35),
         z: 4,
       },
       {
         name: 'hair',
         bone: 'head',
         path: carve(svg(HAIRS[look.hair]), s('hair'), { amp: 1.6 }),
-        material: P(look.hairInk),
+        material: P(look.hairInk, 0.5),
         z: 5,
       },
       {
@@ -448,18 +459,21 @@ export function itemNode(item: Item, seed: number): Group | null {
       ),
     );
   } else if (item === 'berries') {
-    const pts: [number, number][] = [
-      [-10, -4],
-      [8, -8],
-      [0, 8],
-      [16, 6],
-    ];
+    // 手のひらの小さな実（1 つ。へたは藍）
+    const pts: [number, number][] = [[0, 0]];
+    g.add(
+      new Shape(
+        carve(svg('M -3 -14 L 3 -14 L 9 -26 L 4 -26 Z'), hash(seed, 'stem'), { amp: 0.3, step: 2 }),
+        P([{ ink: 'B' }, { ink: 'Y', a: 0.6 }]),
+        'stem',
+      ),
+    );
     pts.forEach(([x, y], i) =>
       g
         .add(
           new Shape(
-            carve(circle(10), hash(seed, 'berry', i), { amp: 0.6, step: 3 }),
-            P([{ ink: 'R' }, { ink: 'N', a: 0.15 }]),
+            carve(circle(15), hash(seed, 'berry', i), { amp: 0.6, step: 3 }),
+            P([{ ink: 'Y' }, { ink: 'R', a: 0.75 }]),
             `berry${i}`,
           ),
         )

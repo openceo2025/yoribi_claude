@@ -11,6 +11,7 @@ import amaraUrl from '../../../fixtures/photos/trunk-harvest.jpg';
 import lucaUrl from '../../../fixtures/photos/sweet-potatoes.jpg';
 import futaUrl from '../../../fixtures/photos/cherry-tomatoes.jpg';
 import { buildCast, buildInks } from './cast.ts';
+import { FIGURE_SETTINGS } from './figure.ts';
 import { addDayPersistent, dayPages, replayFlick, type DayContext } from './day.ts';
 import { PAPER } from './inks.ts';
 import { buildNight, type NightMode } from './night.ts';
@@ -44,6 +45,7 @@ export function mountStyleC(stage: Stage, canvas: HTMLCanvasElement, q: StageQue
   const scene = p.get('scene') ?? '';
   const demo = p.get('demo') ?? '';
   const seed = q.seed ?? 1;
+  FIGURE_SETTINGS.cheeks = p.get('cheeks') === '1';
   const fonts = Promise.all(allTexts().map((x) => loadFontFor(x.style, x.text)));
   const afterTexts = (texts: TextBlock[]) =>
     fonts.then(() => Promise.all(texts.map((t) => t.whenReady())));
