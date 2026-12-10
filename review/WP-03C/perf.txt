@@ -1,0 +1,32 @@
+WP-03C perf  (npm run capture --ready --wait 2000, mobile 390x844 DPR2, canvas 780x1688, Playwright Chromium headless)
+注意：同じ PC で別の作業（他案の描画・書き出し）が並行して動いている時の値。数値は揺れる。
+frameMs = 1 フレームの全時間（p95 が目標 33ms 以下）、submitMs = 描画命令を出し終えるまで。
+4 倍遅くした昼（day1 / flick / place）は bench=150 だと capture の準備待ち（20 秒固定）を越えるので bench=60 で測った。
+
+query          cpu    n  frame p50  frame p95  frame max  submit p95  draws  bakes
+scene=day1      x1  150       24.4       25.9       27.3        13.1     82      0
+scene=day1      x4   60      131.4      145.2      155.6        72.2     82      0
+demo=flick      x1  150       24.2       53.2         77        50.6   78.1      4
+demo=flick      x4   60      130.8      263.5      264.3        68.9   82.3      0
+demo=place      x1  150         25       26.6       31.9        13.1   82.7      0
+demo=place      x4   60      132.5      144.7      154.8        67.6   82.4      0
+demo=night      x1  150        8.6       11.8       13.9         1.5     55      1
+demo=night      x4  150       46.5       61.2       70.7         7.8     55      1
+scene=night     x1  150       17.3       19.5       29.1         2.2     95      0
+scene=night     x4  150         86         94      105.4         9.9     95      0
+
+読み：等速では flick 以外は p95 ≤ 33ms。flick は 53ms で目標の外（めくりの始めに次のページの焼き（bakes 4）が入る山）。
+4 倍遅くすると昼は p95 約 145ms、夜の静止は 94ms で、目標の外。昼は 1 フレーム約 80 回の描画（刷り色の版ごとの塗り）が重い。
+手を入れた所：奥の二人（Mateo・Noor）を止め絵にして p0:back を焼いた（等速 day1 の p95 34.1 → 25.9ms）。
+
+raw:
+scene=day1 cpu x1 bench=150: {"frames":150,"canvas":"780x1688","start":0,"step":16.666666666666668,"submitMs":{"mean":11.93,"p50":11.8,"p95":13.1,"max":13.5},"frameMs":{"mean":24.49,"p50":24.4,"p95":25.9,"max":27.3},"draws":{"drawn":82,"culled":0,"cacheHits":8,"bakes":0,"bakeReasons":{"first":0,"content":0,"region":0,"settle":0},"cachePixelsMax":10386752},"scene":"day1","demo":"","progress":0}
+scene=day1 cpu x4 bench=60: {"frames":60,"canvas":"780x1688","start":0,"step":16.666666666666668,"submitMs":{"mean":64.56,"p50":64.7,"p95":72.2,"max":89.5},"frameMs":{"mean":131.42,"p50":131.4,"p95":145.2,"max":155.6},"draws":{"drawn":82,"culled":0,"cacheHits":8,"bakes":0,"bakeReasons":{"first":0,"content":0,"region":0,"settle":0},"cachePixelsMax":10386752},"scene":"day1","demo":"","progress":0}
+demo=flick cpu x1 bench=150: {"frames":150,"canvas":"780x1688","start":0,"step":16.666666666666668,"submitMs":{"mean":10.97,"p50":4.1,"p95":50.6,"max":67.7},"frameMs":{"mean":29.74,"p50":24.2,"p95":53.2,"max":77},"draws":{"drawn":78.1,"culled":21,"cacheHits":7.1,"bakes":4,"bakeReasons":{"first":0,"content":4,"region":0,"settle":0},"cachePixelsMax":10386752},"scene":"day","demo":"flick","progress":1}
+demo=flick cpu x4 bench=60: {"frames":60,"canvas":"780x1688","start":0,"step":16.666666666666668,"submitMs":{"mean":58.59,"p50":63,"p95":68.9,"max":73.6},"frameMs":{"mean":138.06,"p50":130.8,"p95":263.5,"max":264.3},"draws":{"drawn":82.3,"culled":6.6,"cacheHits":7.8,"bakes":0,"bakeReasons":{"first":0,"content":0,"region":0,"settle":0},"cachePixelsMax":10386752},"scene":"day","demo":"flick","progress":0.1307968951758081}
+demo=place cpu x1 bench=150: {"frames":150,"canvas":"780x1688","start":0,"step":16.666666666666668,"submitMs":{"mean":12.05,"p50":11.9,"p95":13.1,"max":14.2},"frameMs":{"mean":25.13,"p50":25,"p95":26.6,"max":31.9},"draws":{"drawn":82.7,"culled":0,"cacheHits":8,"bakes":0,"bakeReasons":{"first":0,"content":0,"region":0,"settle":0},"cachePixelsMax":10386752},"scene":"day","demo":"place","progress":0}
+demo=place cpu x4 bench=60: {"frames":60,"canvas":"780x1688","start":0,"step":16.666666666666668,"submitMs":{"mean":62.45,"p50":62.6,"p95":67.6,"max":84.6},"frameMs":{"mean":132.98,"p50":132.5,"p95":144.7,"max":154.8},"draws":{"drawn":82.4,"culled":0,"cacheHits":8,"bakes":0,"bakeReasons":{"first":0,"content":0,"region":0,"settle":0},"cachePixelsMax":10386752},"scene":"day","demo":"place","progress":0}
+demo=night cpu x1 bench=150: {"frames":150,"canvas":"780x1688","start":0,"step":16.666666666666668,"submitMs":{"mean":1.05,"p50":1,"p95":1.5,"max":3},"frameMs":{"mean":9.1,"p50":8.6,"p95":11.8,"max":13.9},"draws":{"drawn":55,"culled":49,"cacheHits":6.1,"bakes":1,"bakeReasons":{"first":1,"content":0,"region":0,"settle":0},"cachePixelsMax":5121216},"scene":"night","mode":"demo"}
+demo=night cpu x4 bench=150: {"frames":150,"canvas":"780x1688","start":0,"step":16.666666666666668,"submitMs":{"mean":5.96,"p50":5.7,"p95":7.8,"max":18.9},"frameMs":{"mean":47.09,"p50":46.5,"p95":61.2,"max":70.7},"draws":{"drawn":55,"culled":49,"cacheHits":6.1,"bakes":1,"bakeReasons":{"first":1,"content":0,"region":0,"settle":0},"cachePixelsMax":5121216},"scene":"night","mode":"demo"}
+scene=night cpu x1 bench=150: {"frames":150,"canvas":"780x1688","start":0,"step":16.666666666666668,"submitMs":{"mean":1.49,"p50":1.4,"p95":2.2,"max":3.7},"frameMs":{"mean":17.53,"p50":17.3,"p95":19.5,"max":29.1},"draws":{"drawn":95,"culled":7,"cacheHits":8,"bakes":0,"bakeReasons":{"first":0,"content":0,"region":0,"settle":0},"cachePixelsMax":5974136},"scene":"night","mode":"still"}
+scene=night cpu x4 bench=150: {"frames":150,"canvas":"780x1688","start":0,"step":16.666666666666668,"submitMs":{"mean":7.7,"p50":7.3,"p95":9.9,"max":21.8},"frameMs":{"mean":86.21,"p50":86,"p95":94,"max":105.4},"draws":{"drawn":95,"culled":7,"cacheHits":8,"bakes":0,"bakeReasons":{"first":0,"content":0,"region":0,"settle":0},"cachePixelsMax":5974136},"scene":"night","mode":"still"}

@@ -12,7 +12,6 @@ import {
   hash,
   lerpPose,
   material,
-  noise1,
   Pager,
   Plane,
   poseFn,
@@ -26,11 +25,10 @@ import {
   type PageDef,
   type Pose,
   type Rig,
-  type Stage,
 } from '@yoribi/stage';
-import { CAST, createFigure, itemNode, POSES, selfMark, type PoseName } from './figure.ts';
-import { hangCord, makeFrame, type Frame } from './frames.ts';
-import { paperCut, print, printLayer, type InkLayer, type InkName } from './inks.ts';
+import { CAST, createFigure, itemNode, POSES, selfMark } from './figure.ts';
+import { makeFrame, type Frame } from './frames.ts';
+import { paperCut, print, printLayer, type InkLayer } from './inks.ts';
 import { carve, lobed } from './shapes.ts';
 import { beatText, headStyle, narrationStyle, requestStyle } from './text.ts';
 
@@ -539,11 +537,6 @@ const WOOD: InkLayer[] = [
   { ink: 'N', a: 0.25, pattern: { kind: 'stripesH', spacing: 16, width: 4 } },
 ];
 
-interface Placed {
-  rig: Rig;
-  look: number;
-}
-
 function figure(
   look: number,
   seed: number,
@@ -552,10 +545,11 @@ function figure(
   scale: number,
   facing: 1 | -1,
   name: string,
+  idle = true,
 ): Rig {
   const l = CAST[look];
   if (!l) throw new Error('席がない');
-  const rig = createFigure(l, { seed: hash(seed, look), name });
+  const rig = createFigure(l, { seed: hash(seed, look), name, idle });
   rig.set({ x, y, scaleX: scale, scaleY: scale });
   rig.facing = facing;
   return rig;
@@ -851,13 +845,14 @@ function page1(ctx: DayContext): Plane[] {
   frames.add(req);
 
   // 人：奥（小。綱の写真の後ろ）・中・手前（大）の 3 つの組
-  const backP = plane('p0:back', 0.45);
+  // 奥の二人は小さいので止め絵にして焼く（描く数を減らす）
+  const backP = plane('p0:back', 0.45, { cache: true });
   const chars = plane('p0:chars', 0.6);
   // 奥：波打ち際で拾う Mateo、岩に座って海を見る Noor
-  const mateo = figure(3, s, 560, 1330, 0.8, 1, 'mateo');
+  const mateo = figure(3, s, 560, 1330, 0.8, 1, 'mateo', false);
   mateo.play(POSES.pick, { at: 0 });
   giveItem(mateo, 3, s + 13, 'handR');
-  const noor = figure(5, s, 975, 1322, 0.76, 1, 'noor');
+  const noor = figure(5, s, 975, 1322, 0.76, 1, 'noor', false);
   noor.play(POSES.seaGaze, { at: 0 });
   // 中：流木のそばで腹をおさえるルカ、手のひらの実を見るソヨン
   const luca = figure(1, s, 465, 1560, 1.22, 1, 'luca');
@@ -1229,5 +1224,3 @@ export function replayFlick(pager: Pager, t: number): void {
 }
 
 /** 時刻で使う noise（未使用の警告よけに、ほかの場面から読む） */
-export const dayNoise = noise1;
-export type { InkName };
