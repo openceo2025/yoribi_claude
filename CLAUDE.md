@@ -70,9 +70,14 @@
 - `npm run build` … `apps/web/dist` に出力
 - `npm run extract-beats` … `legacy/yoribi.html` から `packages/scenario/src/beats.generated.ts` を作り直す（手で編集しない）
 - `npm run capture -- --route <path> --name <name> --out review/<WP> [--viewport mobile|desktop] [--wait ms] [--video 秒] [--query "t=1200&seed=7"] [--port 5180]`
-  - `mobile` は 390×844・DPR 2・タッチあり、`desktop` は 1280×800。既定は `mobile`。
+  - `mobile` は 390×844・DPR 2・タッチあり、`desktop` は 1280×800、`export` は 1080×1920・DPR 1（縦動画の書き出し用）。既定は `mobile`。
+  - `--ready` でページの `dataset.ready = '1'` を待つ。`--cpu-throttle 4` で CPU を 4 倍遅く。ページの `window.__captureReport` を JSON で出力する（`?bench=150` の計測値など）。
+  - `--frames 30 --seconds 6 [--start ms]` は決定的な書き出し：ページの `window.__labRender(t)` を 1/30 秒ずつ呼んで 1 コマずつ撮り、`<name>.mp4` とコンタクトシートにする（`freeze=1` を自動で足す。見本画面の約束は `apps/web/src/labkit.ts`）。
+  - `--record 3` はブラウザの中の録画（MediaRecorder）を試し、バイト数を出力する。
   - dev サーバが動いていなければ自分で起動し、終わったら止める。ポートは `--port` か `YORIBI_PORT`。そのポートで YORIBI 以外のサーバが動いていたら止まる。
   - `--video` で `<name>.mp4` と、1 秒おきのコマを並べた `<name>-contact.png` も出す。
   - コンソールのエラー、`pageerror`、読み込みの失敗、外部への通信があれば終了コード 1。
   - Git Bash は `/lab/x` のような引数をファイルのパスに書き換える。`MSYS_NO_PATHCONV=1 npm run capture -- ...` とするか、先頭の `/` を省く（`--route lab/x`）。書き換えられた形は capture が戻すが、頼らない。
-- 実験画面：`apps/web/src/lab/<名前>.tsx`（または `<名前>/index.tsx`）に React コンポーネントを default export で置くと、`/lab/<名前>` で開ける。一覧は `/lab`。ルーターの定義は編集しない。
+- `node tools/capture/gesture.ts --out review/WP-02` … `/lab/pager` に本物の入力（タッチ・マウス・ホイール・キー）を送ってめくりを確かめ、`gesture.txt` を書く。
+- `node tools/capture/pager-offsets.ts --out review/WP-02` … めくりの途中の層ごとの縦位置の表（`flick-offsets.txt`）。
+- 実験画面：`apps/web/src/lab/<名前>.tsx`（または `<名前>/index.tsx`）に React コンポーネントを default export で置くと、`/lab/<名前>` で開ける。一覧は `/lab`。ルーターの定義は編集しない。見本画面は URL の指定を `apps/web/src/labkit.ts` の `labQuery()` で読み、`runLab()` で走らせる（`location.search` を直接読まない）。

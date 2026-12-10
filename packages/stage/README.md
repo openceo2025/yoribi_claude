@@ -3,9 +3,12 @@
 紙を重ねたような絵を、関節で少しだけ動くキャラごと、Canvas 2D に描くエンジン。
 React も DOM の部品も知らない（canvas を 1 枚もらうだけ）。
 
-この README と見本画面（`/lab/rig`、`/lab/paper`）だけを読めば、エンジンを改造せずに
-絵柄（素材）とキャラ（リグ）を書けるように作ってある。絵柄を作る人（WP-03）は、
-**`packages/stage` を書き換えずに**、自分の作業場所のファイルで `Material` と `RigDef` を書く。
+この README と見本画面（`/lab/rig`、`/lab/paper`、`/lab/pager`、`/lab/night`、`/lab/text`）だけを読めば、
+エンジンを改造せずに絵柄（素材）とキャラ（リグ）と場面（めくりのページ、夜の島）を書けるように作ってある。
+絵柄を作る人（WP-03）は、**`packages/stage` を書き換えずに**、自分の作業場所のファイルで
+`Material`、`RigDef`、ページ（`PageDef`）、覆いの描き方（`DarknessStyle`）を書く。
+
+**WP-03 の人が最初に読むところ**：§1（考え方）→ §5（素材）→ §13（めくり）→ §14（夜）→ §15（文字）→ §9（見本画面の約束）。
 
 見本は意図して無個性（灰色の単純な形）にしてある。見本の色や形、ポーズの角度は写さなくてよい。
 
@@ -15,9 +18,10 @@ React も DOM の部品も知らない（canvas を 1 枚もらうだけ）。
 
 ```
 Stage ── canvas・時計・画面の合わせ方
-  └ Scene ── Plane（層。depth 0 が最遠、1 が最手前）
-               └ Node（Group / Shape / Sprite / Rig / PhotoItem / 自作の Node）
-                    Shape = PaperPath（紙の輪郭） + Material（塗り方）
+  └ Scene ── Plane（層。depth 0 が最遠、1 が最手前）       ← Pager（昼）が層を出し入れしてずらす
+       │       └ Node（Group / Shape / Sprite / Rig / PhotoItem / TextBlock / 自作の Node）
+       │            Shape = PaperPath（紙の輪郭） + Material（塗り方）
+       └ lights ── LightField（夜の光。素材は state.light() で読む） ← Camera（夜）が層を動かす
 ```
 
 - **形と塗りを分ける。** 形（`PaperPath`）は `cutPaper` などで一度作れば変わらない。
@@ -134,6 +138,7 @@ interface Material {
 | `state.createCanvas(w, h)`         | オフスクリーンのキャンバスを作る                                                      |
 | `state.scratch(key)`               | 画面と同じ大きさの作業用キャンバス（デバイス画素、使い回し。使う前に clear）          |
 | `state.deviceMatrix`               | いまの ctx の変換（デバイス画素 ← ローカル）。scratch に同じ姿勢で描くときに          |
+| `state.light()`                    | この Node から見た光（夜。`scene.lights` がなければ null）。§14                       |
 
 輪郭から派生した形（ちぎり縁など）を一度だけ作るには `derived(path, key, make)`。
 
@@ -329,7 +334,7 @@ photo.flyIn(
   `flyIn` の `onProgress(photo, p, t)` で `photo.cut` を進め、自分の `style` で `cut` に応じた描き方をする。
 - `photo.flight` は flyIn の進み具合（0..1）。
 
-## 9. pick とデバッグ表示
+## 9. pick・デバッグ表示・見本画面の約束
 
 - `stage.pick(cssX, cssY)` … いちばん手前の操作対象（`interactive = true`）の Node。
   当たった部品から親へさかのぼるので、リグは部品のどこを触ってもリグが返る（`createSampleFigure` は
@@ -337,47 +342,336 @@ photo.flyIn(
 - デバッグ表示：`new Stage({ debug: { joints, pivots, bounds, planes } })`。見本画面では URL の
   `debug=1`（全部）か `debug=joints,bounds` のように選ぶ。
   関節（白丸、骨は赤線、親子は青線）、回転の中心（＋）、境界（層ごとの色の点線）、層の番号。
-- 見本画面の URL の約束：`?t=<ms>&seed=<n>&freeze=1`（その瞬間で止めて描く）、`fps=12|8|smooth`。
-  自分の見本画面でも `parseStageQuery(location.search)` と `stage.run(query)` で同じ約束にできる。
-  撮影の準備ができたら `document.documentElement.dataset.ready = '1'` にすると、
-  `npm run capture -- --ready` がそれを待つ（画像の読み込みを待つ画面で使う）。
+
+### 見本画面の共通の初期化（`apps/web/src/labkit.ts`）
+
+見本画面（`apps/web/src/lab/*.tsx`）は、次の形で書く。**URL の指定は必ず `labQuery()` で読む**
+（`location.search` を直接読まない。`globalThis.__labQuery` が置かれていればそれを優先するので、
+URL のクエリを使えない場所＝1 枚の HTML の中で見本を切り替える確認用ページにも、そのまま載る）。
+
+```tsx
+import { labQuery, labStageOptions, runLab } from '../labkit.ts';
+
+export default function MyLab() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const q = labQuery(); // ← 指定はこれで読む
+    const stage = new Stage({ canvas, ...labStageOptions(q), paper: '#d9d5cc' });
+    build(stage, q);
+    // 画像・フォントを待ってから描き、準備の合図を出す。片付けの関数を返す
+    return runLab(stage, q, { before: Promise.all([fonts, images]) });
+  }, []);
+  return <canvas ref={ref} className="full-canvas" />;
+}
+```
+
+URL の約束（どの見本画面でも同じ）：
+
+|                                |                                                                            |
+| ------------------------------ | -------------------------------------------------------------------------- |
+| `t=<ms>`                       | その時刻から始める                                                         |
+| `freeze=1`                     | その瞬間で止めて 1 枚だけ描く                                              |
+| `seed=<n>`                     | 乱数の seed                                                                |
+| `fps=12\|8\|smooth`            | 全体のコマ打ち                                                             |
+| `debug=1` / `debug=joints,...` | デバッグ表示                                                               |
+| `bench=<n>`                    | n フレームを描いて 1 フレームの時間を測る（§11）                           |
+| `export=1`                     | 画面の大きさに関係なく 1080×1920 の画素で描く（ブラウザの中の録画用。§16） |
+
+撮影の道具との約束（`runLab` が用意する）：
+
+- `document.documentElement.dataset.ready = '1'` … 準備ができた。`npm run capture -- --ready` がこれを待つ。
+- `window.__labRender(t)` … 時刻 t の絵を 1 枚描く（同期）。連番の書き出し（§16）が使う。
+  **見本画面の絵は、時刻 t だけで決まるようにしておく**（入力の台本も t から流し直す。`/lab/pager?demo=flick` を見る）。
+- `window.__captureReport` … ここに置いた値を `npm run capture` が JSON で出力する（計測値の受け渡し）。
+- `window.__labRecord(秒)` … ブラウザの中で録画して、バイト数と形式を返す（`npm run capture -- --record 3`）。
 
 ## 10. やってはいけないこと
 
 - `Math.random()` や `Date.now()` / `performance.now()` を絵の決定に使う → 再現性が壊れる。
   乱数は `state.rand()`、`rng(seed)`、時刻は `t` を使う。
 - 動きを「前のフレームからの差分」で積み上げる（`node.x += v * dt`）→ seek で壊れる。
-  必ず `t` から姿を計算する。
+  必ず `t` から姿を計算する。カメラの追従のように積み上げが要るものは、`followPath` のように 0 から追い直す。
 - `rig.play` や `setLayer` を `at` なしで呼ぶ → 呼んだ瞬間の時刻に依存する。
+  `play` は「最後に呼んだものが効く」（予約ではない）。時刻で姿を切り替えるときは、毎フレーム
+  時刻から「直前の姿 → いまの姿」の順に `play` する（`/lab/night` の歩く 1 体）。
 - 一度作った `PaperPath` の配列を書き換える → 描画側のキャッシュとずれる。新しく作る。
 - 毎フレーム `cutPaper` / `tornEdge` を呼ぶ → 重い。形は作るときに一度だけ。派生形は `derived` で。
 - 素材の中で `ctx.setTransform` を使う → Node の姿勢が消える。`translate` / `rotate` / `scale` を使う
   （画面全体に描くなら `state.scratch` に描いてから戻す）。
-- 文字や操作の部品を canvas に描き込む → 製品の文字と操作は DOM で上に重ねる（見本画面の文字は例外）。
+- **場面の中の文字（語りの帯、要求の札、ひとことの紙切れ、名前）は Canvas に描く**（`TextBlock`、§15）。
+  層と一緒に動き、書き出した動画にもそのまま写るため。DOM を使うのは、文字の入力欄と読み上げ用の写しだけ。
+  操作の部品（ボタン、バー、カード）は描かない。操作が要るなら、絵の中の紙として作る（`/lab/pager` の鍵の札）。
+- 代わりのフォントで描く → `TextBlock` は読み込みが済むまで描かない。フォントは `@fontsource` で同梱する（CDN から読まない）。
 - `packages/stage` を自分の絵柄のために書き換える → 足りないものは報告する。
 
-## 11. 性能の目安
+## 11. 性能の目安と計測
 
-`review/WP-01/perf.txt`。6 体が待機動作、780×1688 px、headless Chromium：
-1 フレーム（ラスタ化込み）で flat 約 0.9ms、torn 約 3ms。CPU 4 倍低速で flat 約 5ms、torn 約 15ms。
-ちぎり縁は頂点が多いので一番重い。まだ最適化（動かない層をオフスクリーンに焼くなど）はしていない。
-重くなったら、測ってから層単位で焼く仕組みを足す。
+```ts
+import { benchmark } from '@yoribi/stage';
+const report = benchmark(stage, { frames: 120, start: 0 }); // t=start から 1/60 秒ずつ描いて測る
+// { frames, canvas, submitMs: { mean, p50, p95, max }, frameMs: { ... } }
+```
+
+- `submit` は `stage.render()` の中（命令を積むまで）、`frame` はそれに 1 画素の読み戻しを足した時間
+  （ラスタ化の完了まで待つので、実際の 1 フレームに近い）。
+- 見本画面では URL の `?bench=150` だけでよい（labkit が測って `window.__captureReport` に置く）：
+  `npm run capture -- --route lab/pager --name b --out /tmp/x --ready --query "demo=flick&t=500&bench=150" --cpu-throttle 4`
+- 目安（390×844・DPR 2、headless Chromium）：`review/WP-01/perf.txt`、`review/WP-02/perf.txt`。
+  めくり中は通常 4ms、CPU 4 倍低速で平均 22ms（p95 37ms）。夜は rings で 4ms／19ms、smooth で 7ms／29ms。
+  重いのはラスタ化（画面いっぱいの紙を何枚も塗ること）。ちぎり縁（torn）は頂点が多く一番重い素材。
+  対策の案（めくりの間は層をビットマップに焼いて動かす、など）は `review/WP-02/perf.txt`。
 
 ## 12. ファイルの地図
 
-|                                |                                                   |
-| ------------------------------ | ------------------------------------------------- |
-| `src/stage.ts`                 | Stage（canvas、時計、画面の合わせ方、pick）       |
-| `src/viewport.ts`              | 設計空間と画面の対応、はみ出し                    |
-| `src/node.ts`                  | Node / Group / Shape / Sprite / Plane / Scene     |
-| `src/path.ts`                  | PaperPath、SVG パスの読み込み                     |
-| `src/cut.ts`                   | cutPaper / tornEdge / プリミティブ                |
-| `src/material.ts`              | Material、DrawState、標準素材、組み合わせ、紙の目 |
-| `src/pose.ts`                  | Pose、補間、重ね合わせ、クリップ                  |
-| `src/rig.ts`                   | Rig、待機動作                                     |
-| `src/photo.ts`                 | PhotoItem、flyIn                                  |
-| `src/anim.ts` / `src/clock.ts` | イージング、tween、keyframes、コマ打ち、時計      |
-| `src/pick.ts`                  | pick                                              |
-| `src/query.ts`                 | 見本画面の URL の約束                             |
-| `src/render/canvas2d.ts`       | Canvas 2D の描画器とデバッグ表示                  |
-| `src/sample-figure.ts`         | 見本の人型（無個性）                              |
+|                                | 中身                                                                  |
+| ------------------------------ | --------------------------------------------------------------------- |
+| `src/stage.ts`                 | Stage（canvas、時計、画面の合わせ方、pick、書き出し用の固定の大きさ） |
+| `src/viewport.ts`              | 設計空間と画面の対応、はみ出し                                        |
+| `src/node.ts`                  | Node / Group / Shape / Sprite / Plane / Scene / YSortGroup            |
+| `src/path.ts`                  | PaperPath、SVG パスの読み込み                                         |
+| `src/cut.ts`                   | cutPaper / tornEdge / プリミティブ                                    |
+| `src/material.ts`              | Material、DrawState、標準素材、組み合わせ、紙の目                     |
+| `src/pose.ts`                  | Pose、補間、重ね合わせ、クリップ                                      |
+| `src/rig.ts`                   | Rig、待機動作                                                         |
+| `src/photo.ts`                 | PhotoItem、flyIn                                                      |
+| `src/pager.ts`                 | Pager（めくり）と、その純関数（層のずれ、止まり先、ばね）             |
+| `src/camera.ts`                | Camera（夜の追従、世界の端、画面 → 世界）、followPath                 |
+| `src/light.ts`                 | Light、LightField、Darkness、smoothDarkness、paperRings               |
+| `src/text.ts`                  | TextBlock、折り返しと禁則（breakLines）、フォントの読み込み           |
+| `src/color.ts`                 | 色の読み取りと補間（lerpColor、interpolate）                          |
+| `src/bench.ts`                 | benchmark（1 フレームの時間を測る）                                   |
+| `src/record.ts`                | recordCanvas（ブラウザの中の録画）                                    |
+| `src/anim.ts` / `src/clock.ts` | イージング、tween、keyframes、コマ打ち、時計                          |
+| `src/pick.ts`                  | pick                                                                  |
+| `src/query.ts`                 | URL の約束の読み取り（見本画面は labkit の labQuery 経由で）          |
+| `src/render/canvas2d.ts`       | Canvas 2D の描画器とデバッグ表示                                      |
+| `src/sample-figure.ts`         | 見本の人型（無個性）                                                  |
+
+## 13. めくり（Pager）
+
+上へフリックすると、紙の層が前後でずれながら流れ、遠景は残る。見本は `/lab/pager`。
+
+```ts
+import { Pager, Plane, type PageDef } from '@yoribi/stage';
+
+const pages: PageDef[] = beats.map((beat, i) => ({
+  // このページの層（残らない層）。同じ index なら同じものを作ること（前後 1 枚より遠いと捨てて作り直す）
+  build: (index) => [midPlane(index), charsPlane(index), bandPlane(index), frontPlane(index)],
+  // 残る層へ渡す、このページでの値（数・色・その入れ子）。ページ間で自動で補間される
+  persist: {
+    sun: { x: 230 + i * 300, y: 700, color: '#efdcaa' },
+    sky: { top: '#c2cdd1', bottom: '#ebe3cf' },
+  },
+}));
+
+const pager = new Pager(stage, {
+  pages,
+  canAdvance: (i) => !locked[i], // false なら i から次へ進めない（引くと抵抗があって戻る）
+  config: { stagger: 0.85 }, // 係数（下の表）。省略で既定
+});
+
+// 残る層：1 枚だけ作る。plane.persist の鍵で、上の persist の値を補間して受け取る
+const sunPlane = new Plane('sun', { depth: 0.05, persist: 'sun' });
+const disc = sunPlane.add(new Shape(cutPaper(circle(100), { seed: 3 }), sunMaterial));
+pager.addPersistent(sunPlane, (plane, v) => {
+  const s = v as { x: number; y: number; color: string };
+  disc.set({ x: s.x, y: s.y });
+  disc.data['color'] = s.color; // 素材の中で state.node.data['color'] を読んで塗る
+});
+
+stage.onFrame = (t) => pager.update(t); // 描く前に毎フレーム
+const detach = pager.attach(canvas); // 指・マウス（Pointer Events）、ホイール、↑↓・Space・PageUp/PageDown
+pager.onChange = (index) => {
+  /* 止まる先が変わった */
+};
+pager.onTap = (x, y, t) => {
+  /* 動かさずに短く触れた（設計空間の座標）。絵の中の紙の操作に */
+};
+```
+
+**層の作り方の約束**
+
+- ページの層は `Plane`。**`depth` がずれ方を決める**（0 が最遠、1 が最手前）。見本は
+  中景 0.35・キャラ 0.6・語りの帯 0.8・最前景 0.95。残る層（空・太陽・遠い山・水平線）は 0〜0.15。
+- ページの層に `persist` を付けない（付けるとエラー）。残る層は `addPersistent` で足す。
+- 残る層の値は `persist` の鍵ごとに、数も色（`#rgb`、`#rrggbb`、`rgb()`、`rgba()`）も入れ子も補間される。
+- 大きな地面を 1 枚の紙にすると、めくりの間に画面いっぱいの板が横切って遠景を隠す。
+  **地面は中景と手前の 2 枚以上に分ける**と、層がばらけて見え、遠景ものぞく（見本がそうしている）。
+- 背景の層は上下のはみ出し（§3）まで描く。ページの層は、見えている範囲の外へ出しきるよう
+  Pager が中身の大きさを測って移動量を足す（**残らない層は必ず画面の外へ出る**）。
+- 表示していないページの層は場面から外れる（待機動作も止まる）。前後 1 枚は先に作っておく。
+- `progress` は外から与えられる：`pager.setProgress(1.5)` で途中を止めて描ける（同じ値なら同じ絵）。
+
+**ずれの規則**（純関数。`test/pager.test.ts`）
+
+- 移動量：`見えている高さ × lerp(farDistance, nearDistance, depth)`（既定 1.05〜1.4 倍）。
+  それでも中身が画面に残るなら、出しきるまで足す。
+- 時間差：層ごとの進み `u = f + λ·sin(πf)/π`。`λ` は基準の層（`referenceDepth`、既定 0.6）で 0、
+  手前ほど正（先に動く）、奥ほど負（後から動く）。f=0 と f=1 では全部の層がそろう。
+- 基準の層は `u = f` なので、**ドラッグ中は指と同じ量だけ動く**。
+- 入ってくるページの層は同じ規則で下から来る。
+
+**止まり方**
+
+- 離したとき、速さが `flickVelocity`（ページ/秒）以上なら向きだけで、そうでなければ動かした量が
+  `distanceThreshold`（ページ）以上なら、次／前へ。足りなければ戻る。**1 動作で 1 枚まで**。
+- ばねは閉じた式（減衰比 0.78、固有角振動数 11 rad/s）。0.45〜0.6 秒でほぼ止まり、`settleMs`（既定 0.9 秒）で
+  必ずちょうど境目に置く。行き過ぎは 1〜2%。
+- ばねの途中でもう一度弾くと、止まる先から 1 枚進む（3 回弾けば 3 枚、1 回で 2 枚は進まない）。
+- ホイールは連続した 1 動作で 1 枚（`wheelGapMs` 静かになるまで次を受け付けない）。キーの押しっぱなしは無視。
+- 進めない向き（鍵、最初の前、最後の後）は `rubberLimit`（既定 0.12 ページ）までしか動かず、ばねで戻る。
+  キーやホイールでも少し押されて戻る。
+- 「動きを減らす」（`prefers-reduced-motion`、または `reducedMotion: true`）では、ずれをやめて短いフェード。
+
+|                      | 既定 | 意味                                               |
+| -------------------- | ---- | -------------------------------------------------- |
+| `farDistance`        | 1.05 | 最奥の層の移動量（見えている高さの倍率。1.0 以上） |
+| `nearDistance`       | 1.4  | 最手前の層の移動量                                 |
+| `referenceDepth`     | 0.6  | 指に合わせる層の depth                             |
+| `stagger`            | 0.85 | 時間差の強さ（0〜0.95）                            |
+| `margin`             | 40   | 出しきるときの余白（単位）                         |
+| `springOmega`        | 11   | ばねの固有角振動数                                 |
+| `springDamping`      | 0.78 | 減衰比                                             |
+| `settleMs`           | 900  | 必ず境目に置く時間                                 |
+| `flickVelocity`      | 0.35 | 弾いたとみなす速さ（ページ/秒）                    |
+| `distanceThreshold`  | 0.18 | 速さが足りないとき、進むのに要る移動（ページ）     |
+| `maxReleaseVelocity` | 3    | 離す速さの上限（行き過ぎを抑える）                 |
+| `rubberLimit`        | 0.12 | 進めない向きの最大の動き（ページ）                 |
+
+台本で動かす（動画の書き出し用）：毎フレーム `pager.setProgress(0)` してから、時刻 t までの入力
+（`pointerDown(y, t)` / `pointerMove(y, t)` / `pointerUp(t)`、y は設計空間）を流し直し、`pager.update(t)`。
+`/lab/pager?demo=flick` がこの形。証拠の表を作るときは `pager.transitionLayout(a, f)` で層ごとの置き方を読める。
+
+## 14. 夜（Camera・YSortGroup・光）
+
+見本は `/lab/night`（`?light=smooth|rings`、`?steps=2..4`、`?t=`）。
+
+```ts
+import {
+  Camera,
+  followPath,
+  YSortGroup,
+  Light,
+  LightField,
+  Darkness,
+  paperRings,
+} from '@yoribi/stage';
+
+const ground = stage.scene.add(new Plane('ground', { depth: 0.2 }));
+const worldPlane = stage.scene.add(new Plane('world', { depth: 0.5 }));
+const top = stage.scene.add(new Plane('darkness', { depth: 1 }));
+const world = worldPlane.add(new YSortGroup()); // 足もとの y で前後を並べる（y が大きいほど手前）
+world.add(fire, ...figures, ...trees);
+note.data['sortOffset'] = 400; // 並べる位置をずらす（頭の上の紙を手前に、など）
+
+// 光：火に付ける。揺らぎは時刻の関数
+const lights = new LightField([
+  new Light({ anchor: fire, y: -60, radius: 1050, color: '#ffb060', flicker: { amount: 0.1 } }),
+]);
+stage.scene.lights = lights; // 素材が state.light() で読めるようになる
+top.add(new Darkness(lights, paperRings({ steps: 3 }))); // 暗さの覆い（いちばん手前の層に）
+
+// カメラ：世界は画面のおよそ 3 倍四方。端で止まる
+const camera = new Camera({ world: { x: 0, y: 0, width: 3240, height: 5760 } });
+camera.add(ground, worldPlane, top);
+stage.onFrame = (t) => {
+  const view = stage.visibleRect();
+  camera.follow(walker.x, walker.y - 120, dtMs, view); // 実際の操作：臨界減衰で追う（行き過ぎない）
+  // followPath(camera, (t) => walkerAt(t), t, view); // 台本：0 から追い直す（seek しても同じ絵）
+  camera.apply(view); // 層の位置と拡縮を決める
+};
+const [wx, wy] = camera.toWorld(...stage.toDesign(cssX, cssY)); // 画面 → 世界（歩く先の指定に）
+```
+
+- `camera.zoom`、`camera.stiffness`（追従の速さ、既定 3.2 rad/s）、`camera.deadZone`（遊び）。
+  `camera.addParallax(plane, 0.5)` で遠景を半分だけ動かせる。
+- 世界の端：見えている範囲が世界の外に出ないよう中心を止める（`clampCenter`）。世界がその向きで画面より
+  小さければ中央に置く。
+
+**暗さの覆い**（`DarknessStyle` を差し替える）
+
+- `smoothDarkness({ color, glow, core })` … なめらかな減衰。光の中に暖かい色を敷く。
+- `paperRings({ steps: 2..4, color, levels?, radii?, jitter, facets, boil, seed })` … 段のある切り紙の輪。
+  輪は `cutPaper` の不揃いな多角形で、`boil`（fps）の刻みで置き直される。段の色は `levels` で指定できる。
+- 自作：`{ draw(g, spots, o) }`。`g` は画面と同じ大きさの作業用キャンバス（デバイス画素、変換なし、透明）。
+  `spots` は光（`x, y, radius` はデバイス画素、`intensity`、`color`）。描いたものがそのまま場面の上に重なる
+  （暗い所は暗い色、光の所は透明か暖かい色）。
+
+**Node ごとの光の情報**（素材の中で）
+
+```ts
+const lit = (fill: string, light: string) =>
+  material((ctx, path, s) => {
+    ctx.fillStyle = fill;
+    ctx.fill(s.path2d(path), 'evenodd');
+    const l = s.light(); // { dirX, dirY, distance, intensity, light } または null
+    if (!l || l.intensity <= 0) return;
+    const [dx, dy] = s.worldVectorToLocal(l.dirX, l.dirY); // 光へ向かう向き（ローカル）
+    // 例：光の側の半分だけ明るい紙を重ねる／反対側（-dx, -dy）へずらした影を先に塗る
+  });
+```
+
+- `dirX, dirY` … Node の原点から、いちばん効いている光へ向かう単位ベクトル（設計空間の向き）。
+- `distance` … 光までの距離 ÷ 光の半径（0 で中心、1 で光の届く端）。
+- `intensity` … 効いている明るさ 0..1（全部の光の和。`lights.falloff` で減衰の形を変えられる）。
+- `/lab/night` の `litPaper`（火の側だけ明るい紙を重ねる）と `castShadow`（火と反対側に切り紙の影）が実例。
+
+## 15. 文字（TextBlock）
+
+```ts
+import '@fontsource/zen-maru-gothic/500.css'; // アプリ（apps/web）で同梱のフォントの CSS を読む
+import { TextBlock, loadFontFor, textReady } from '@yoribi/stage';
+
+const style = {
+  family: 'Zen Maru Gothic',
+  weight: 500,
+  size: 44,
+  lineHeight: 1.65,
+  color: '#3d3a35',
+};
+const text = new TextBlock('波の音で目が覚めた。', style, { width: 820 }); // width で折り返す
+band.add(text);
+await text.whenReady(); // 描く文字のぶんのフォントの読み込みを待つ（済むまで描かない）
+const { boxWidth, height, lines } = text.measure(); // 帯の紙を文字に合わせる
+```
+
+- 文字は横書き。`width` を指定すると折り返す。日本語は `Intl.Segmenter`（書記素）で分け、禁則
+  （行頭に `、。」）！？ー` や小さい仮名を置かない、行末に `「（` を置かない）を守る。英語は単語で折り返す。
+  改行文字でも改行する。`maxLines` を越えたら末尾を `…` にする。
+- `style`：`family`、`size`（設計空間の単位）、`weight`、`lineHeight`（倍率）、`letterSpacing`（単位）、
+  `align`（`left` / `center` / `right`）、`color`。原点は `anchorX` / `anchorY`（既定は左上）。
+- 位置・回転・不透明度は他の Node と同じ。拡大されても画面の画素で描くのでにじまない。
+- **フォントの読み込み**：日本語のフォントは文字の範囲ごとに細かいファイルに分かれている。TextBlock は
+  作ったときに、その文字列に要るファイルを `document.fonts.load` で読み、済むまで描かない（済んだら描く）。
+  すでに読み込み済みならその場で描ける。**書き出しで 1 コマ目から文字を出したいときは、ページを作る前に**
+  `loadFontFor(style, 文字列)` で全部の文字を読んでおく（`/lab/pager` がそうしている）。
+- フォントが見つからない（同梱していない）ときは描かない（`failed = true`、コンソールに警告）。代わりのフォントでは描かない。
+- 帯の紙（背景）は Shape と素材で作る。TextBlock は文字だけ。
+- 折り返しの純関数：`breakLines(text, width, measure, letterSpacing)`、`clusters`、`NO_START`、`NO_END`。
+
+## 16. 書き出し（画像・縦動画）
+
+同じ描画から、画像と 9:16 の縦動画を書き出す。
+
+**決定的な経路（道具の側、推奨）**：見本画面の `window.__labRender(t)` を 1/30 秒ずつ呼び、1 コマずつ撮って
+ffmpeg で mp4 にする。実時間に依存しないので、コマは落ちない。
+
+```
+npm run capture -- --route lab/pager --name out --out review/WP-xx --ready \
+  --viewport export --query "demo=flick" --frames 30 --seconds 6 [--start 0]
+```
+
+- `--viewport export` は 1080×1920・DPR 1（安全域ちょうど）。`mobile` のままなら 780×1688 の画素で撮る。
+- `freeze=1` は自動で足される。出力は `<name>.mp4`（H.264、yuv420p、30fps）と `<name>-contact.png`（1 秒おき）。
+- 見本画面の側の約束：`runLab` を使い、**絵を時刻 t だけで決める**（入力の台本も t から流し直す）。
+
+**ブラウザの中で**：
+
+```ts
+const stage = new Stage({ canvas, fixedSize: { width: 1080, height: 1920 } }); // 見本画面なら ?export=1
+const blob = await recordCanvas(stage, { seconds: 6, fps: 30 }); // canvas.captureStream + MediaRecorder（webm）
+```
+
+実時間で録るので、端末が遅いとコマが落ちる。1 枚だけなら `stage.renderAt(t)` のあと `canvas.toBlob()`。
