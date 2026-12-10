@@ -10,6 +10,9 @@
   },
   "dependencies": {
     "@fontsource/zen-maru-gothic": "5.3.2",
+    "@yoribi/art-a": "0.0.0",
+    "@yoribi/art-b": "0.0.0",
+    "@yoribi/art-c": "0.0.0",
     "@yoribi/scenario": "0.0.0",
     "@yoribi/stage": "0.0.0",
     "react": "19.3.1",

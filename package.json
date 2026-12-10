@@ -14,7 +14,7 @@
     "dev": "npm run dev -w @yoribi/web",
     "build": "npm run build -w @yoribi/web",
     "preview": "npm run preview -w @yoribi/web",
-    "typecheck": "tsc -p packages/scenario --noEmit && tsc -p packages/stage --noEmit && tsc -p apps/web --noEmit && tsc -p apps/web/tsconfig.node.json --noEmit && tsc -p tools --noEmit",
+    "typecheck": "tsc -p packages/scenario --noEmit && tsc -p packages/stage --noEmit && tsc -p packages/art-a --noEmit && tsc -p packages/art-b --noEmit && tsc -p packages/art-c --noEmit && tsc -p apps/web --noEmit && tsc -p apps/web/tsconfig.node.json --noEmit && tsc -p tools --noEmit",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
