@@ -1,15 +1,17 @@
-// /lab/style-c … 絵の方向 C（版画の絵本）の仮の画面。WP-03C がこのファイルと packages/art-c を作り替える。
-// いまは案の名前だけを描く。
+// /lab/style-c … 絵の方向 C（版画の絵本）。中身は packages/art-c（mountStyleC）。
+//
+//   指定なし                    場面 1（昼）。上へフリックで場面 2 へ。空の枠を押すと写真を置く
+//   ?scene=cast|day1|day1-after|day2|night|night-wide|inks
+//   ?scene=day1&progress=0.5    場面 1 から 2 へのめくりの途中
+//   ?demo=flick|place|night     台本つきの再生（くり返す）
+//   共通：t、freeze=1、seed、fps、debug、bench、cache=0（labkit.ts）
 
-import '@fontsource/zen-maru-gothic/500.css';
-import '@yoribi/art-c';
+import '@fontsource/kaisei-decol/700.css';
+import '@fontsource/kiwi-maru/500.css';
 import { useEffect, useRef } from 'react';
-import { cutPaper, flat, Plane, roundRect, Shape, Stage, TextBlock } from '@yoribi/stage';
+import { mountStyleC, STAGE_COLORS } from '@yoribi/art-c';
+import { Stage } from '@yoribi/stage';
 import { labQuery, labStageOptions, runLab } from '../labkit.ts';
-
-const TITLE = '案 C';
-const NAME = '版画の絵本';
-const PACKAGE = 'packages/art-c';
 
 export default function StyleC() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -17,34 +19,13 @@ export default function StyleC() {
     const canvas = ref.current;
     if (!canvas) return;
     const q = labQuery();
-    const stage = new Stage({ canvas, ...labStageOptions(q), paper: '#d9d5cc' });
-    const p = stage.scene.add(new Plane('back', { depth: 0 }));
-    p.add(
-      new Shape(cutPaper(roundRect(1300, 2900), { seed: 1, jitter: 0 }), flat({ fill: '#e4dfd4' })),
-    ).set({ x: 540, y: 960 });
-    const style = {
-      family: 'Zen Maru Gothic',
-      weight: 500,
-      color: '#3d3a35',
-      align: 'center' as const,
+    const stage = new Stage({ canvas, ...labStageOptions(q), ...STAGE_COLORS });
+    const m = mountStyleC(stage, canvas, q);
+    const stop = runLab(stage, q, { before: m.before, report: m.report });
+    return () => {
+      m.dispose();
+      stop();
     };
-    const title = p.add(
-      new TextBlock(TITLE, { ...style, size: 96 }, { anchorX: 0.5, anchorY: 0.5 }),
-    );
-    const name = p.add(new TextBlock(NAME, { ...style, size: 64 }, { anchorX: 0.5, anchorY: 0.5 }));
-    const note = p.add(
-      new TextBlock(
-        `仮の画面（${PACKAGE}）`,
-        { ...style, size: 30, color: '#7a746a' },
-        { anchorX: 0.5, anchorY: 0.5 },
-      ),
-    );
-    title.set({ x: 540, y: 820 });
-    name.set({ x: 540, y: 960 });
-    note.set({ x: 540, y: 1080 });
-    return runLab(stage, q, {
-      before: Promise.all([title.whenReady(), name.whenReady(), note.whenReady()]),
-    });
   }, []);
   return <canvas ref={ref} className="full-canvas" />;
 }
