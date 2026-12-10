@@ -451,6 +451,7 @@ export class TextBlock extends Node {
   set width(v: number | null) {
     this._width = v;
     this.metrics = null;
+    this.invalidate();
   }
 
   /** 描く文字のぶんのフォントの読み込みを待つ。 */
@@ -541,6 +542,7 @@ export class TextBlock extends Node {
     this.failed = false;
     // すでに読み込み済みなら、その場で描ける（連番の書き出しで 1 コマ目から文字が出るように）
     this.ready = fontLoadedSync(this._style, this._text);
+    this.invalidate();
     if (this.ready) {
       this.loading = Promise.resolve();
       return;
@@ -550,6 +552,7 @@ export class TextBlock extends Node {
       this.metrics = null; // 本物のフォントで測り直す
       this.ready = ok;
       this.failed = !ok;
+      this.invalidate();
       if (!ok && typeof console !== 'undefined') {
         console.warn(`TextBlock: フォント "${this._style.family}" を読み込めない（描かない）`);
       }

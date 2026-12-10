@@ -16,7 +16,18 @@ export function paperPath(...contours: Contour[]): PaperPath {
   return Object.freeze({ contours: Object.freeze(contours.map((c) => Object.freeze([...c]))) });
 }
 
+const boundsCache = new WeakMap<PaperPath, Rect>();
+
+/** 輪郭の外接矩形（PaperPath は作ったら変えない約束なので、一度だけ測る）。 */
 export function pathBounds(path: PaperPath): Rect {
+  const hit = boundsCache.get(path);
+  if (hit) return hit;
+  const r = Object.freeze(measureBounds(path));
+  boundsCache.set(path, r);
+  return r;
+}
+
+function measureBounds(path: PaperPath): Rect {
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;

@@ -249,6 +249,8 @@ async function main() {
 
     page.on('console', (msg) => {
       if (msg.type() === 'error') problems.push(`console.error: ${msg.text()}`);
+      // 警告は失敗にしない。出力して見えるようにする（焼いた部分木の警告など）
+      else if (msg.type() === 'warning') console.log(`console.warn: ${msg.text()}`);
     });
     page.on('pageerror', (err) => problems.push(`pageerror: ${err.message}`));
     page.on('requestfailed', (req) =>

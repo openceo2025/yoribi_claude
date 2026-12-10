@@ -8,7 +8,7 @@ React も DOM の部品も知らない（canvas を 1 枚もらうだけ）。
 絵柄を作る人（WP-03）は、**`packages/stage` を書き換えずに**、自分の作業場所のファイルで
 `Material`、`RigDef`、ページ（`PageDef`）、覆いの描き方（`DarknessStyle`）を書く。
 
-**WP-03 の人が最初に読むところ**：§1（考え方）→ §5（素材）→ §13（めくり）→ §14（夜）→ §15（文字）→ §9（見本画面の約束）。
+**WP-03 の人が最初に読むところ**：§1（考え方）→ §5（素材）→ §13（めくり）→ §14（夜）→ §15（文字）→ §17（焼く）→ §9（見本画面の約束）。
 
 見本は意図して無個性（灰色の単純な形）にしてある。見本の色や形、ポーズの角度は写さなくてよい。
 
@@ -214,6 +214,7 @@ const boiling = (fill: string) =>
 - `node.blend = 'multiply'` … 部分木全体の合成モード（重なった所で色が掛け合わさる版画など）。
 - `node.isolate = true` … 部分木をいったんオフスクリーンに描いてから `opacity` と `blend` で重ねる。
   重なった部品が透けずに、ひとまとまりで半透明になる（`view=custom` の下段）。
+- `node.cache = true` … 動かない部分木を一度だけ画像に焼き、次からはその画像を置く（§17）。
 - `node.drawSelf(ctx, state)` … Shape / Sprite で足りないときは、Node を継承してこれを書く
   （`PhotoItem` がこの形）。ctx はその Node のローカル座標。
 
@@ -378,6 +379,9 @@ URL の約束（どの見本画面でも同じ）：
 | `debug=1` / `debug=joints,...` | デバッグ表示                                                               |
 | `bench=<n>`                    | n フレームを描いて 1 フレームの時間を測る（§11）                           |
 | `export=1`                     | 画面の大きさに関係なく 1080×1920 の画素で描く（ブラウザの中の録画用。§16） |
+| `cache=0`                      | `node.cache` を使わずに毎フレーム描く（焼いた絵と比べるとき。§17）         |
+| `cull=0`                       | 見えていない Node も描く（比べるとき）                                     |
+| `trace=1`                      | `bench` にフレームごとの記録を足す                                         |
 
 撮影の道具との約束（`runLab` が用意する）：
 
@@ -404,6 +408,8 @@ URL の約束（どの見本画面でも同じ）：
   層と一緒に動き、書き出した動画にもそのまま写るため。DOM を使うのは、文字の入力欄と読み上げ用の写しだけ。
   操作の部品（ボタン、バー、カード）は描かない。操作が要るなら、絵の中の紙として作る（`/lab/pager` の鍵の札）。
 - 代わりのフォントで描く → `TextBlock` は読み込みが済むまで描かない。フォントは `@fontsource` で同梱する（CDN から読まない）。
+- 動くもの（リグ、波、火、光や時刻を読む素材）を `cache` の部分木に入れる → 効き目がないか、絵が止まる（§17）。
+  素材が `node.data` を読んで絵を変えたのに `invalidate()` を呼ばない → 焼いた古い絵のまま。
 - `packages/stage` を自分の絵柄のために書き換える → 足りないものは報告する。
 
 ## 11. 性能の目安と計測
@@ -418,36 +424,37 @@ const report = benchmark(stage, { frames: 120, start: 0 }); // t=start から 1/
   （ラスタ化の完了まで待つので、実際の 1 フレームに近い）。
 - 見本画面では URL の `?bench=150` だけでよい（labkit が測って `window.__captureReport` に置く）：
   `npm run capture -- --route lab/pager --name b --out /tmp/x --ready --query "demo=flick&t=500&bench=150" --cpu-throttle 4`
-- 目安（390×844・DPR 2、headless Chromium）：`review/WP-01/perf.txt`、`review/WP-02/perf.txt`。
-  めくり中は通常 4ms、CPU 4 倍低速で平均 22ms（p95 37ms）。夜は rings で 4ms／19ms、smooth で 7ms／29ms。
-  重いのはラスタ化（画面いっぱいの紙を何枚も塗ること）。ちぎり縁（torn）は頂点が多く一番重い素材。
-  対策の案（めくりの間は層をビットマップに焼いて動かす、など）は `review/WP-02/perf.txt`。
+- 目安（390×844・DPR 2、headless Chromium、CPU でラスタ化）：`review/WP-01/perf.txt`、`review/WP-02/perf.txt`、
+  `review/WP-02b/perf.txt`。CPU 4 倍低速で、めくりは cache なし 平均 24ms（p95 33）→ あり 17ms（p95 29）。
+  紙の目を濃くすると、cache なし 99ms → あり 24ms。夜は段の輪で 13ms（p95 20）、なめらかで 28ms（p95 37）。
+  重いのはラスタ化（画面いっぱいの紙を何枚も塗ること）。動かない紙は焼く（§17）。ちぎり縁（torn）は頂点が多く一番重い素材。
+- 1 フレームに描いた数・飛ばした数・焼いた画像を置いた数は、`bench` の結果の `draws` と `stage.renderer.stats`。
 
 ## 12. ファイルの地図
 
-|                                | 中身                                                                  |
-| ------------------------------ | --------------------------------------------------------------------- |
-| `src/stage.ts`                 | Stage（canvas、時計、画面の合わせ方、pick、書き出し用の固定の大きさ） |
-| `src/viewport.ts`              | 設計空間と画面の対応、はみ出し                                        |
-| `src/node.ts`                  | Node / Group / Shape / Sprite / Plane / Scene / YSortGroup            |
-| `src/path.ts`                  | PaperPath、SVG パスの読み込み                                         |
-| `src/cut.ts`                   | cutPaper / tornEdge / プリミティブ                                    |
-| `src/material.ts`              | Material、DrawState、標準素材、組み合わせ、紙の目                     |
-| `src/pose.ts`                  | Pose、補間、重ね合わせ、クリップ                                      |
-| `src/rig.ts`                   | Rig、待機動作                                                         |
-| `src/photo.ts`                 | PhotoItem、flyIn                                                      |
-| `src/pager.ts`                 | Pager（めくり）と、その純関数（層のずれ、止まり先、ばね）             |
-| `src/camera.ts`                | Camera（夜の追従、世界の端、画面 → 世界）、followPath                 |
-| `src/light.ts`                 | Light、LightField、Darkness、smoothDarkness、paperRings               |
-| `src/text.ts`                  | TextBlock、折り返しと禁則（breakLines）、フォントの読み込み           |
-| `src/color.ts`                 | 色の読み取りと補間（lerpColor、interpolate）                          |
-| `src/bench.ts`                 | benchmark（1 フレームの時間を測る）                                   |
-| `src/record.ts`                | recordCanvas（ブラウザの中の録画）                                    |
-| `src/anim.ts` / `src/clock.ts` | イージング、tween、keyframes、コマ打ち、時計                          |
-| `src/pick.ts`                  | pick                                                                  |
-| `src/query.ts`                 | URL の約束の読み取り（見本画面は labkit の labQuery 経由で）          |
-| `src/render/canvas2d.ts`       | Canvas 2D の描画器とデバッグ表示                                      |
-| `src/sample-figure.ts`         | 見本の人型（無個性）                                                  |
+|                                | 中身                                                                    |
+| ------------------------------ | ----------------------------------------------------------------------- |
+| `src/stage.ts`                 | Stage（canvas、時計、画面の合わせ方、pick、書き出し用の固定の大きさ）   |
+| `src/viewport.ts`              | 設計空間と画面の対応、はみ出し                                          |
+| `src/node.ts`                  | Node / Group / Shape / Sprite / Plane / Scene / YSortGroup              |
+| `src/path.ts`                  | PaperPath、SVG パスの読み込み                                           |
+| `src/cut.ts`                   | cutPaper / tornEdge / プリミティブ                                      |
+| `src/material.ts`              | Material、DrawState、標準素材、組み合わせ、紙の目                       |
+| `src/pose.ts`                  | Pose、補間、重ね合わせ、クリップ                                        |
+| `src/rig.ts`                   | Rig、待機動作                                                           |
+| `src/photo.ts`                 | PhotoItem、flyIn                                                        |
+| `src/pager.ts`                 | Pager（めくり）と、その純関数（層のずれ、止まり先、ばね）               |
+| `src/camera.ts`                | Camera（夜の追従、世界の端、画面 → 世界）、followPath                   |
+| `src/light.ts`                 | Light、LightField、Darkness、smoothDarkness、paperRings                 |
+| `src/text.ts`                  | TextBlock、折り返しと禁則（breakLines）、フォントの読み込み             |
+| `src/color.ts`                 | 色の読み取りと補間（lerpColor、interpolate）                            |
+| `src/bench.ts`                 | benchmark（1 フレームの時間を測る）                                     |
+| `src/record.ts`                | recordCanvas（ブラウザの中の録画）                                      |
+| `src/anim.ts` / `src/clock.ts` | イージング、tween、keyframes、コマ打ち、時計                            |
+| `src/pick.ts`                  | pick                                                                    |
+| `src/query.ts`                 | URL の約束の読み取り（見本画面は labkit の labQuery 経由で）            |
+| `src/render/canvas2d.ts`       | Canvas 2D の描画器、焼く（cache）、見えない Node を飛ばす、デバッグ表示 |
+| `src/sample-figure.ts`         | 見本の人型（無個性）                                                    |
 
 ## 13. めくり（Pager）
 
@@ -592,12 +599,18 @@ const [wx, wy] = camera.toWorld(...stage.toDesign(cssX, cssY)); // 画面 → �
 
 **暗さの覆い**（`DarknessStyle` を差し替える）
 
-- `smoothDarkness({ color, glow, core })` … なめらかな減衰。光の中に暖かい色を敷く。
-- `paperRings({ steps: 2..4, color, levels?, radii?, jitter, facets, boil, seed })` … 段のある切り紙の輪。
+- `smoothDarkness({ color, glow, core, resolution, direct })` … なめらかな減衰。光の中に暖かい色を敷く。
+- `paperRings({ steps: 2..4, color, levels?, radii?, jitter, facets, boil, seed, direct })` … 段のある切り紙の輪。
   輪は `cutPaper` の不揃いな多角形で、`boil`（fps）の刻みで置き直される。段の色は `levels` で指定できる。
-- 自作：`{ draw(g, spots, o) }`。`g` は画面と同じ大きさの作業用キャンバス（デバイス画素、変換なし、透明）。
+- 速さのために（どちらも同じ絵になる。`review/WP-02b/same-picture.txt`）：
+  - 光が 1 つのときは、作業用キャンバスを使わずに場面の上へ直接重ねる（`direct`、既定 true）。
+    段の輪は「輪と輪の間の帯」を 1 枚ずつ塗るので、画面全体を何度も塗り直さない。
+  - 光が 2 つ以上のなめらかな覆いは、作業用キャンバスを縦横半分（`resolution: 0.5`）で作って拡大する。
+- 自作：`{ draw(g, spots, o), resolution?, drawDirect? }`。`g` は作業用キャンバス（デバイス画素、変換なし、透明。
+  `resolution` を 1 より小さくすると、その割合の大きさで渡され、拡大して重ねられる）。
   `spots` は光（`x, y, radius` はデバイス画素、`intensity`、`color`）。描いたものがそのまま場面の上に重なる
-  （暗い所は暗い色、光の所は透明か暖かい色）。
+  （暗い所は暗い色、光の所は透明か暖かい色）。`drawDirect(ctx, spots, o)` を書くと先にそれを呼ぶ
+  （場面の上へ直接描けたら true を返す。作業用キャンバスを使わずに済む）。
 
 **Node ごとの光の情報**（素材の中で）
 
@@ -683,3 +696,75 @@ const blob = await recordCanvas(stage, { seconds: 6, fps: 30 }); // canvas.captu
 ```
 
 実時間で録るので、端末が遅いとコマが落ちる。1 枚だけなら `stage.renderAt(t)` のあと `canvas.toBlob()`。
+
+## 17. 焼く（node.cache）と、見えない Node を飛ばす
+
+紙の質感（ちぎり縁、紙の目、乗算の重ね）を濃くすると、1 フレームに塗る量が増えて重くなる。
+重いのは計算ではなくラスタ化（画面いっぱいの紙を、毎フレーム塗り直すこと）。**動かない紙は一度だけ描いて、
+あとは画像として置けばよい。** それが `node.cache`。
+
+```ts
+const mid = new Plane('p0:mid', { depth: 0.35 });
+mid.cache = true; // この層（部分木）を一度だけ画像に焼く。次のフレームからは画像を置くだけ
+mid.add(ground, ...bushes);
+```
+
+**何に付けるか**：動かない大きな紙。空、遠い山、水平線と海、地面、木や岩、語りの帯（紙と文字）、
+最前景の草。Plane にも Group にも付けられる。夜の木や岩は 1 本ずつ（`YSortGroup` の中の Group に）付ける。
+
+**付けてはいけないもの**：待機動作のあるキャラ（リグ）、波、火、揺れる草、光（`state.light()`）や時刻を読む素材。
+付けても壊れはしないが、効き目がないか、絵が止まる（下の警告）。
+
+**動くものと動かないものを分ける**：1 つの Plane に動くものが 1 つでも混ざると、その Plane は焼けない。
+ページは「中景（地面・木）」「キャラ」「語りの帯」「最前景」のように、動かない層と動く層を別の Plane に分ける
+（`/lab/pager` の作り）。1 つの Plane の中で分けたいときは、動かないものを Group にまとめて、その Group に付ける。
+色がめくりの間に変わる残る層（空の色の補間）に紙の目を重ねるときは、**色の層と紙の目の層を分け**、
+目の層だけを焼いて `blend = 'multiply'` で重ねる（`/lab/pager?paper=rich`）。色だけを毎フレーム塗り直せばよくなる。
+
+**どう動くか**
+
+- 画像は、いまの画面の画素の細かさで作る（拡大してもにじまない）。置く位置はデバイス画素に丸める。
+  Node が平行移動するだけ（めくり、カメラの追従）なら、作り直さずに同じ画像をずらして置く。
+  止まったときに画素の端数が焼いたときと違えば、一度だけ焼き直してぴったり合わせる。
+- 作り直すのは：画面の大きさ・DPR・拡大率（カメラのズーム）が変わった／中の Node の姿（位置・回転・拡縮）、
+  不透明度、表示、重ね順、形、素材、画像が変わった（自動で見る）／`node.invalidate()` が呼ばれた。
+- **素材が `node.data` などを読んで絵を変えたときは、`invalidate()` を呼ぶ**（自動では分からない）。
+  `TextBlock` は文字・字形・幅が変わったら自分で呼ぶ。
+  ```ts
+  pager.addPersistent(sun, (_p, v) => {
+    disc.data['color'] = (v as { color: string }).color;
+    disc.invalidate(); // 色が変わった → 焼き直してもらう
+  });
+  ```
+- 中身が変わり続けている間（めくりの間の色の補間など）は焼かずにふつうに描き、2 フレーム変わらなければ焼く。
+  1 フレームに焼くのは 1 枚まで（`renderer.cacheLimits.bakesPerFrame`）。残りはそのフレームはふつうに描く。
+- 広い世界（夜の島）は全部を焼かない。見えている範囲を上下左右に半分ずつ広げた所までを焼き、カメラがそこを
+  出たら焼き直す（`cacheLimits.margin`）。
+- 置くときは `isolate` と同じく、部分木をひとまとまりとして `opacity` と `blend` で重ねる。
+  中の `blend`（乗算など）は、部分木の中だけで重なる（焼いた画像の外の、下の層とは掛け合わさない）。
+  下の層と掛け合わせたいものは、別の層にして、その層に `blend` を付ける。
+- めくり（Pager）は、止まっている間に前後のページの焼く層を 1 フレームに 1 枚ずつ先に焼いておく
+  （めくり始めに初めて焼く重さが出ないように）。
+- 大きすぎる画像は作らない：1 辺 4096 画素まで、全部で 2400 万画素まで（`stage.renderer.cacheLimits`）。
+  越えるときは焼かずに、いままでどおり描く。しばらく（90 フレーム）使われない画像は捨てる。
+
+**警告**（開発中にコンソールへ、焼いた部分木ごと・種類ごとに一度だけ）
+
+| 警告の中身                            | 意味と直し方                                                                                     |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| 中で時刻／コマ番号／光が読まれた      | 素材が `state.time` `state.frame` `state.light()` を読んでいる。焼いた絵はその時の姿で止まる。   |
+|                                       | その素材の Node を焼かない層へ移すか、光は揺らぎのない値を一度だけ決めて `data` に置く（夜の木） |
+| 中にリグ／動き（animate）がある       | 姿が変わり続けるので焼き直しばかりになり、効き目がない。動くものを別の Plane / Group へ          |
+| 中身が 120 フレーム続けて変わっている | 焼かずに描き続けている。cache を外すか、変わる部分を分ける                                       |
+| 境界の分からない Node がある          | `localBounds()` が null で自分を描く Node（光の覆いなど）。焼けないので、ふつうに描いている      |
+| 大きすぎるので焼かずに描いている      | 上限を越えた。層を分けるか、`cacheLimits` を見直す                                               |
+
+**見えない Node を飛ばす**：Shape / Sprite / `localBounds()` のある Node は、外接矩形が見えている範囲
+（焼いているときは焼く画像の範囲）の外なら描かない（夜の広い世界の、画面の外の木や岩）。
+素材が `pad` より外へ描くと、端で欠けることがある（`pad` を正しく書く）。比べるときは `?cull=0`。
+
+**確かめ方**
+
+- `?cache=0` で焼かずに描く。同じ時刻の絵を `cache` あり／なしで撮って比べる（`review/WP-02b/same-picture.txt`）。
+- `?bench=150` の結果の `draws` に、1 フレームあたりの描いた数・飛ばした数・画像を置いた数・焼いた回数（わけ別）が出る。
+- `stage.renderer.stats` … 直前のフレームの数。`stage.renderer.clearCaches()` … 焼いた画像を全部捨てる。

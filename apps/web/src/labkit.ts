@@ -18,6 +18,9 @@
 //   fps=12|8|smooth、debug=1|joints,bounds,...   （parseStageQuery と同じ）
 //   bench=<n>     n フレームを描いて 1 フレームの時間を測り、window.__captureReport に置く
 //                 （t から 1/60 秒ずつ。npm run capture がその JSON を出力する）
+//   trace=1       bench にフレームごとの記録を足す
+//   cache=0       node.cache を使わない（焼かずに毎フレーム描く。焼いた絵と比べるとき）
+//   cull=0        見えていない Node も描く（比べるとき）
 //   export=1      画面の大きさに関係なく 1080×1920 の画素で描く（ブラウザの中の録画用）
 //
 // 撮影の道具との約束：
@@ -97,6 +100,8 @@ export function runLab(stage: Stage, q: StageQuery, o: RunLabOptions = {}): () =
   let cancelled = false;
   // 書き出し用の固定の画素数のときは、画面では縦横比を保って見せる
   if (stage.fixedSize) stage.canvas.style.objectFit = 'contain';
+  stage.renderer.caching = q.params.get('cache') !== '0';
+  stage.renderer.culling = q.params.get('cull') !== '0';
   const go = async () => {
     if (o.before) await o.before;
     if (cancelled) return;
@@ -110,7 +115,11 @@ export function runLab(stage: Stage, q: StageQuery, o: RunLabOptions = {}): () =
     };
     const bench = Number(q.params.get('bench') ?? 0);
     if (bench > 0) {
-      const report = benchmark(stage, { frames: bench, start: q.t ?? 0 });
+      const report = benchmark(stage, {
+        frames: bench,
+        start: q.t ?? 0,
+        trace: q.params.get('trace') === '1',
+      });
       g.__captureReport = { ...report, ...(o.report?.() ?? {}) };
       stage.renderAt(q.t ?? 0);
     } else if (o.start) {

@@ -17,6 +17,8 @@ export interface BenchOptions {
   step?: number;
   /** 測る前に捨てるフレーム数。既定 20 */
   warmup?: number;
+  /** フレームごとの記録（時刻、時間、焼いた回数）も返す */
+  trace?: boolean;
 }
 
 export interface BenchSummary {
@@ -33,6 +35,17 @@ export interface BenchReport {
   step: number;
   submitMs: BenchSummary;
   frameMs: BenchSummary;
+  /** 1 フレームあたりの平均：描いた Node、見えないので飛ばした Node、焼いた画像を置いた回数。焼いた回数の合計と、焼いた画像の画素の最大 */
+  draws: {
+    drawn: number;
+    culled: number;
+    cacheHits: number;
+    bakes: number;
+    bakeReasons: { first: number; content: number; region: number; settle: number };
+    cachePixelsMax: number;
+  };
+  /** trace のとき：[時刻 ms, 1 フレームの時間 ms, 焼いた回数] */
+  trace?: [number, number, number][];
 }
 
 export function summarize(xs: readonly number[]): BenchSummary {
@@ -53,6 +66,9 @@ export function benchmark(stage: Stage, o: BenchOptions): BenchReport {
   const ctx = stage.canvas.getContext('2d') as CanvasRenderingContext2D;
   const submit: number[] = [];
   const frame: number[] = [];
+  const draws = { drawn: 0, culled: 0, cacheHits: 0, bakes: 0, cachePixelsMax: 0 };
+  const reasons = { first: 0, content: 0, region: 0, settle: 0 };
+  const trace: [number, number, number][] = [];
   for (let i = 0; i < o.frames + warmup; i++) {
     // ウォームアップは測る範囲の始めを繰り返す（測る範囲の絵を温める）
     const k = i < warmup ? i % Math.max(1, Math.min(warmup, o.frames)) : i - warmup;
@@ -63,6 +79,17 @@ export function benchmark(stage: Stage, o: BenchOptions): BenchReport {
     if (i >= warmup) {
       submit.push(stage.stats.renderMs);
       frame.push(t1 - t0);
+      const st = stage.renderer.stats;
+      draws.drawn += st.drawn;
+      draws.culled += st.culled;
+      draws.cacheHits += st.cacheHits;
+      draws.bakes += st.bakes;
+      if (o.trace) trace.push([Math.round(start + k * step), +(t1 - t0).toFixed(1), st.bakes]);
+      reasons.first += st.bakeFirst;
+      reasons.content += st.bakeContent;
+      reasons.region += st.bakeRegion;
+      reasons.settle += st.bakeSettle;
+      draws.cachePixelsMax = Math.max(draws.cachePixelsMax, st.cachePixels);
     }
   }
   return {
@@ -72,5 +99,14 @@ export function benchmark(stage: Stage, o: BenchOptions): BenchReport {
     step,
     submitMs: summarize(submit),
     frameMs: summarize(frame),
+    draws: {
+      drawn: +(draws.drawn / Math.max(1, frame.length)).toFixed(1),
+      culled: +(draws.culled / Math.max(1, frame.length)).toFixed(1),
+      cacheHits: +(draws.cacheHits / Math.max(1, frame.length)).toFixed(1),
+      bakes: draws.bakes,
+      bakeReasons: reasons,
+      cachePixelsMax: draws.cachePixelsMax,
+    },
+    ...(o.trace ? { trace } : {}),
   };
 }

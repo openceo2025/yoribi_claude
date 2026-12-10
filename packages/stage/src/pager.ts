@@ -584,6 +584,21 @@ export class Pager {
     return planes;
   }
 
+  private prepareNeighbors(show: number[], keep: Set<number>): void {
+    const renderer = (this.stage as { renderer?: { prepare?(n: Node, bake?: boolean): boolean } })
+      .renderer;
+    if (!renderer?.prepare) return;
+    let budget = 1; // 焼くのは 1 フレームに 1 枚。残りは次のフレームで
+    for (const i of keep) {
+      if (show.includes(i)) continue;
+      for (const pl of this.built.get(i) ?? []) {
+        if (!pl.cache) continue;
+        this.restBounds(pl); // world をずらす前の姿にそろえる（初めてのときだけ測る）
+        if (renderer.prepare(pl, budget > 0)) budget--;
+      }
+    }
+  }
+
   /** 層の中身の、ずらす前の上端・下端（設計空間）。初めて要るときに一度だけ測る。 */
   private restBounds(plane: Plane): { top: number; bottom: number } {
     let b = this.rest.get(plane);
@@ -697,6 +712,10 @@ export class Pager {
       x.apply(x.plane, interpolate(va, vb, fp), p);
       x.plane.y = 0;
     }
+
+    // 止まっている間に、前後のページの焼く層（node.cache）を 1 フレームに 1 枚ずつ先に焼いておく
+    // （めくり始めに初めて焼く重さが出ないように）。焼いてあるものは捨てられないよう印を付けるだけ
+    if (f === 0 && edge === null && this.motion.kind === 'still') this.prepareNeighbors(show, keep);
 
     if (edge !== null) {
       const d = p - edge; // 抵抗の分（小さい）

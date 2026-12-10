@@ -58,6 +58,15 @@ export class Node {
    * 重なった部品ごとに透けずに、ひとまとまりとして半透明にしたいときに使う。
    */
   isolate = false;
+  /**
+   * true なら部分木を一度だけ画像に「焼き」、次のフレームからはその画像を置く（動かない大きな紙に）。
+   * 中の姿・形・素材・画像が変わったら自動で焼き直す。素材が node.data などを読んで絵を変えたときは
+   * invalidate() を呼ぶ。中で時刻・コマ番号・光が読まれたら、一度だけ警告する（README §17）。
+   * 置くときは isolate と同じく、部分木をひとまとまりとして opacity と blend で重ねる。
+   */
+  cache = false;
+  /** @internal invalidate() のたびに増える（焼いた画像の作り直しの合図） */
+  revision = 0;
   /** pick の対象になるか。 */
   interactive = false;
   /** 乱数の seed を固定したいとき。省略時は親の seed と名前（なければ順番）から決まる。 */
@@ -107,6 +116,11 @@ export class Node {
       const i = this.animations.indexOf(fn);
       if (i >= 0) this.animations.splice(i, 1);
     };
+  }
+
+  /** 絵が変わったことを知らせる。この Node を含む焼いた部分木（cache）は、次に描くとき焼き直す。 */
+  invalidate(): void {
+    this.revision++;
   }
 
   find(name: string): Node | undefined {
@@ -212,6 +226,7 @@ export interface NodeProps {
   timeOffset: number;
   blend: GlobalCompositeOperation | undefined;
   isolate: boolean;
+  cache: boolean;
   interactive: boolean;
   seed: number | undefined;
 }

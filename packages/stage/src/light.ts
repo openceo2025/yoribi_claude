@@ -15,10 +15,10 @@
 
 import { apply, invert, multiply, scaleOf, type Mat } from './math.ts';
 import { cutPaper, circle } from './cut.ts';
-import type { Ctx2D, DrawState } from './material.ts';
+import type { CanvasLike, Ctx2D, DrawState } from './material.ts';
 import { Node } from './node.ts';
 import type { PaperPath } from './path.ts';
-import { parseColor } from './color.ts';
+import { formatColor, parseColor } from './color.ts';
 import { hash, noise1, rng } from './random.ts';
 import { toPath2D } from './render/canvas2d.ts';
 
@@ -212,6 +212,17 @@ export interface DarknessStyle {
    * 描いたものがそのまま場面の上に重なる（暗い所は暗い色、光の所は透明か暖かい色）。
    */
   draw(g: Ctx2D, spots: readonly LitSpot[], o: DarknessContext): void;
+  /**
+   * 作業用キャンバスの細かさ（画面の画素に対する割合、0 < r <= 1。既定 1）。
+   * 0.5 なら縦横半分で作って拡大して重ねる（ぼけた減衰なら見た目は変わらず、塗る量が 1/4 になる）。
+   * spots と o の寸法は、この細かさに合わせて渡される。
+   */
+  readonly resolution?: number;
+  /**
+   * 作業用キャンバスを使わずに、場面の上へ直接描く（変換なし、デバイス画素）。できたら true。
+   * 光が 1 つのときなど、重ね方で同じ絵が描けるときの近道（作業用キャンバスの塗りと転送を省く）。
+   */
+  drawDirect?(ctx: Ctx2D, spots: readonly LitSpot[], o: DarknessContext): boolean;
 }
 
 /** 暗さの覆い。いちばん手前の層（カメラに合わせて動く層）に置く。 */
@@ -241,7 +252,30 @@ export class Darkness extends Node {
         light: s.light,
       };
     });
-    const canvas = state.scratch('darkness');
+    if (this.style.drawDirect) {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const done = this.style.drawDirect(ctx, spots, {
+        width: state.deviceWidth,
+        height: state.deviceHeight,
+        unit,
+        time: this.time,
+        frame: this.frame,
+        seed: this.worldSeed,
+        state,
+      });
+      ctx.restore();
+      if (done) return;
+    }
+    const res = Math.min(1, Math.max(0.1, this.style.resolution ?? 1));
+    const canvas = res === 1 ? state.scratch('darkness') : this.small(state, res);
+    if (res !== 1) {
+      for (const s of spots) {
+        s.x *= res;
+        s.y *= res;
+        s.radius *= res;
+      }
+    }
     const g = canvas.getContext('2d') as Ctx2D;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalAlpha = 1;
@@ -250,7 +284,7 @@ export class Darkness extends Node {
     this.style.draw(g, spots, {
       width: canvas.width,
       height: canvas.height,
-      unit,
+      unit: unit * res,
       time: this.time,
       frame: this.frame,
       seed: this.worldSeed,
@@ -261,8 +295,27 @@ export class Darkness extends Node {
     g.globalCompositeOperation = 'source-over';
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(canvas, 0, 0);
+    if (res === 1) ctx.drawImage(canvas, 0, 0);
+    else {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'low';
+      ctx.drawImage(canvas, 0, 0, canvas.width / res, canvas.height / res);
+    }
     ctx.restore();
+  }
+
+  private smallCanvas: CanvasLike | null = null;
+
+  /** 細かさ res の作業用キャンバス（画面の大きさ × res を切り上げ。拡大して画面をちょうど覆う）。 */
+  private small(state: DrawState, res: number): CanvasLike {
+    const w = Math.ceil(state.deviceWidth * res);
+    const h = Math.ceil(state.deviceHeight * res);
+    let c = this.smallCanvas;
+    if (!c || c.width !== w || c.height !== h) {
+      c = state.createCanvas(w, h);
+      this.smallCanvas = c;
+    }
+    return c;
   }
 }
 
@@ -273,6 +326,10 @@ export interface SmoothDarknessOptions {
   glow?: number;
   /** 光の半径のうち、まったく暗くない芯の割合。既定 0.15 */
   core?: number;
+  /** 作業用キャンバスの細かさ。既定 0.5（半分で作って拡大する） */
+  resolution?: number;
+  /** 光が 1 つなら作業用キャンバスを使わずに直接重ねる（同じ絵で速い）。既定 true */
+  direct?: boolean;
 }
 
 /** なめらかな減衰の覆い。 */
@@ -280,7 +337,38 @@ export function smoothDarkness(o: SmoothDarknessOptions = {}): DarknessStyle {
   const color = o.color ?? 'rgba(8, 10, 26, 0.9)';
   const glow = o.glow ?? 0.22;
   const core = o.core ?? 0.15;
+  const base = parseColor(color);
+  const dark = (k: number) => formatColor([base[0], base[1], base[2], base[3] * k]);
   return {
+    resolution: o.resolution ?? 0.5,
+    // 光が 1 つなら、暖かい色 → 暗さ（光の所ほど薄い放射グラデーション）の順に直接重ねれば同じ絵になる
+    drawDirect(ctx, spots, c) {
+      if (o.direct === false || spots.length > 1) return false;
+      const s = spots[0];
+      if (!s) {
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, c.width, c.height);
+        return true;
+      }
+      const r = Math.max(1, s.radius);
+      const a = Math.min(1, s.intensity);
+      if (glow > 0) {
+        const grad = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, r);
+        grad.addColorStop(0, hexA(s.color, glow * s.intensity));
+        grad.addColorStop(0.6, hexA(s.color, glow * 0.4 * s.intensity));
+        grad.addColorStop(1, hexA(s.color, 0));
+        ctx.fillStyle = grad;
+        ctx.fillRect(s.x - r, s.y - r, r * 2, r * 2);
+      }
+      const grad = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, r);
+      grad.addColorStop(0, dark(1 - a));
+      grad.addColorStop(core, dark(1 - a));
+      grad.addColorStop(0.55, dark(1 - a * 0.55));
+      grad.addColorStop(1, dark(1));
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, c.width, c.height);
+      return true;
+    },
     draw(g, spots, c) {
       g.fillStyle = color;
       g.fillRect(0, 0, c.width, c.height);
@@ -324,6 +412,8 @@ export interface PaperRingsOptions {
   levels?: string[];
   /** 各段の半径（光の半径に対する割合、外から内）。省略時は不揃いに自動 */
   radii?: number[];
+  /** 光が 1 つなら作業用キャンバスを使わずに直接塗る（同じ絵で速い）。既定 true */
+  direct?: boolean;
   /** 切り口の不揃いさ（半径に対する割合）。既定 0.035 */
   jitter?: number;
   /** はさみの回数（1 周）。既定 26 */
@@ -363,7 +453,44 @@ export function paperRings(o: PaperRingsOptions = {}): DarknessStyle {
       const base = 1 - (i / steps) * 0.78;
       return base * (1 + r.signed() * 0.05);
     });
+  const ringMatrix = (s: LitSpot, level: number, variant: number) => {
+    const k = (radii[level] ?? 1) * s.radius * (0.85 + 0.15 * Math.min(1, s.intensity));
+    const rot = rng(hash(seed, s.index, level, variant))() * Math.PI * 2;
+    return { k, rot };
+  };
   return {
+    // 光が 1 つなら、外の暗さと各段を「輪の間の帯」として直接塗る（作業用キャンバスを使わない。同じ絵）
+    drawDirect(ctx, spots, c) {
+      if (o.direct === false || spots.length > 1 || typeof DOMMatrix === 'undefined') return false;
+      const s = spots[0];
+      if (!s) {
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, c.width, c.height);
+        return true;
+      }
+      const levels = o.levels ?? defaultLevels(color, s.color, steps);
+      const variant = boil > 0 ? Math.floor((c.time / 1000) * boil) % 3 : 0;
+      const ring = (level: number): Path2D => {
+        const { k, rot } = ringMatrix(s, level, variant);
+        const m = new DOMMatrix()
+          .translateSelf(s.x, s.y)
+          .rotateSelf((rot * 180) / Math.PI)
+          .scaleSelf(k / R, k / R);
+        const p = new Path2D();
+        p.addPath(toPath2D(shape(s.index, level, variant)), m);
+        return p;
+      };
+      const rings = Array.from({ length: steps }, (_, i) => ring(i));
+      for (let level = -1; level < steps; level++) {
+        const band = new Path2D();
+        if (level < 0) band.rect(0, 0, c.width, c.height);
+        else band.addPath(rings[level] as Path2D);
+        if (level + 1 < steps) band.addPath(rings[level + 1] as Path2D);
+        ctx.fillStyle = level < 0 ? color : (levels[level] ?? 'rgba(0,0,0,0)');
+        ctx.fill(band, 'evenodd');
+      }
+      return true;
+    },
     draw(g, spots, c) {
       const levels = o.levels ?? defaultLevels(color, spots[0]?.color ?? '#ffb060', steps);
       g.fillStyle = color;
