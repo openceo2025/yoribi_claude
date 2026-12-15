@@ -65,6 +65,12 @@ export class Node {
    * 置くときは isolate と同じく、部分木をひとまとまりとして opacity と blend で重ねる。
    */
   cache = false;
+  /**
+   * cache と一緒に使う。中身がコマ打ち（frameRate）で変わる部分木（待機動作のあるリグ、揺れる葉の束）に。
+   * 変わったら落ち着くのを待たずにすぐ焼き直し、次のコマまでその画像を置く。
+   * 焼く枚数の上限は別枠（cacheLimits.steppedBakesPerFrame）。なめらかに動き続けるものには使わない。
+   */
+  cacheStepped = false;
   /** @internal invalidate() のたびに増える（焼いた画像の作り直しの合図） */
   revision = 0;
   /** pick の対象になるか。 */

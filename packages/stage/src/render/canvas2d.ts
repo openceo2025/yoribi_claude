@@ -77,6 +77,8 @@ export interface CacheLimits {
    * （広い世界を全部は焼かない。カメラがそこを出たら焼き直す）
    */
   margin: number;
+  /** cacheStepped の部分木を 1 フレームに焼く枚数の上限（コマが変わったキャラを、そのフレームのうちに焼く） */
+  steppedBakesPerFrame: number;
 }
 
 export const DEFAULT_CACHE_LIMITS: CacheLimits = {
@@ -85,6 +87,7 @@ export const DEFAULT_CACHE_LIMITS: CacheLimits = {
   keepFrames: 90,
   margin: 0.5,
   bakesPerFrame: 1,
+  steppedBakesPerFrame: 8,
 };
 
 /** 直前のフレームの数（計測と確認用）。 */
@@ -194,6 +197,7 @@ export class Canvas2DRenderer {
   private readonly warned = new Set<string>();
   /** このフレームにあと何枚焼いてよいか */
   private bakeBudget = 1;
+  private steppedBudget = 8;
 
   constructor(ctx: CanvasRenderingContext2D) {
     this.ctx = ctx;
@@ -227,6 +231,7 @@ export class Canvas2DRenderer {
     this.cull = { ...c };
     this.stats = emptyStats();
     this.bakeBudget = this.cacheLimits.bakesPerFrame;
+    this.steppedBudget = this.cacheLimits.steppedBakesPerFrame;
     for (const p of scene.sortedPlanes()) this.renderNode(p, ctx, 1, undefined, 0);
     this.evictCaches();
     this.stats.cachePixels = this.cachePixels;
@@ -400,6 +405,8 @@ export class Canvas2DRenderer {
       return true;
     }
     const [nums, objs] = signature(node);
+    const stepped = node.cacheStepped;
+    const budget = () => (stepped ? this.steppedBudget : this.bakeBudget);
     let e = this.caches.get(node);
     if (e) {
       const sameSize = e.dw === this.width && e.dh === this.height && sameNums(e.lin, lin);
@@ -408,7 +415,8 @@ export class Canvas2DRenderer {
       const same =
         sameNums(e.prevNums, nums) && sameObjs(e.prevObjs, objs) && sameNums(e.prevLin, lin);
       e.steadyFrames = same ? e.steadyFrames + 1 : 0;
-      const steady = e.steadyFrames >= STEADY_FRAMES;
+      // コマ打ちの部分木は、変わったらすぐ焼く（次のコマまで同じ絵なので）
+      const steady = stepped || e.steadyFrames >= STEADY_FRAMES;
       e.prevNums = nums;
       e.prevObjs = objs;
       e.prevLin = lin;
@@ -432,7 +440,7 @@ export class Canvas2DRenderer {
           this.stats.cacheSkips++;
           return false;
         }
-        if (this.bakeBudget <= 0) {
+        if (budget() <= 0) {
           // このフレームはもう焼かない（次のフレームで焼く）。今は描く
           this.stats.cacheSkips++;
           return false;
@@ -451,12 +459,12 @@ export class Canvas2DRenderer {
         const offFrac =
           Math.abs(frac(ex) - frac(e.ex)) > 1e-3 || Math.abs(frac(ey) - frac(e.ey)) > 1e-3;
         const outside = !contains(e.region, need);
-        if (outside && this.bakeBudget <= 0) {
+        if (outside && budget() <= 0) {
           this.stats.cacheSkips++;
           return false;
         }
         // 端数合わせは急がない（焼き枠が残っていなければ、今の画像を丸めて置く）
-        const settle = !outside && stopped && offFrac && this.bakeBudget > 0;
+        const settle = !outside && stopped && offFrac && budget() > 0;
         if (outside || settle) {
           if (outside) this.stats.bakeRegion++;
           else this.stats.bakeSettle++;
@@ -464,7 +472,7 @@ export class Canvas2DRenderer {
         }
       }
     } else {
-      if (this.bakeBudget <= 0) {
+      if (budget() <= 0) {
         this.stats.cacheSkips++;
         return false;
       }
@@ -569,8 +577,9 @@ export class Canvas2DRenderer {
     if (!canvas) return entry;
     this.cachePixels += entry.pixels;
     this.stats.bakes++;
-    this.bakeBudget--;
-    this.checkDynamic(node);
+    if (node.cacheStepped) this.steppedBudget--;
+    else this.bakeBudget--;
+    if (!node.cacheStepped) this.checkDynamic(node);
     const g = canvas.getContext('2d') as CanvasRenderingContext2D;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalAlpha = 1;
@@ -597,7 +606,8 @@ export class Canvas2DRenderer {
   /** 焼いた部分木の中の、動くもの（待機動作・リグ・光の覆い）に警告する。 */
   private checkDynamic(root: Node): void {
     const visit = (n: Node) => {
-      if (n.animations.length > 0) {
+      // 根の動きは、焼いた画像ごと動かすだけなので構わない（平行移動なら焼き直さない）
+      if (n !== root && n.animations.length > 0) {
         this.warnOnce(
           root,
           'animate',

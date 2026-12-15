@@ -125,6 +125,41 @@ describe('node.cache（焼く）', () => {
     expect(frame().bakes).toBe(0);
   });
 
+  it('cacheStepped：変わったらそのフレームのうちに焼き直す（落ち着くのを待たない）', () => {
+    const { plane, frame } = setup();
+    const g = plane.add(new Group('figure'));
+    g.cache = true;
+    g.cacheStepped = true;
+    const s = g.add(new Shape(square(100), flat({ fill: '#f00' })));
+    frame();
+    s.rotation = 0.1;
+    const a = frame();
+    expect(a.bakes).toBe(1);
+    expect(a.cacheHits).toBe(1);
+    expect(frame().bakes).toBe(0);
+  });
+
+  it('cacheStepped の焼く枚数は別枠（ふつうの焼く上限 1 枚に数えない）', () => {
+    const { r, plane, frame } = setup();
+    r.cacheLimits = { ...r.cacheLimits, bakesPerFrame: 1, steppedBakesPerFrame: 3 };
+    const shapes = [0, 1, 2].map((i) => {
+      const g = plane.add(new Group(`f${i}`));
+      g.cache = true;
+      g.cacheStepped = true;
+      g.x = i * 120;
+      return g.add(new Shape(square(100), flat({ fill: '#f00' })));
+    });
+    frame();
+    shapes.forEach((sh) => (sh.rotation = 0.2));
+    const a = frame();
+    expect(a.bakes).toBe(3);
+    shapes.forEach((sh) => (sh.rotation = 0.3));
+    r.cacheLimits = { ...r.cacheLimits, steppedBakesPerFrame: 2 };
+    const b = frame();
+    expect(b.bakes).toBe(2); // 残りの 1 つは、このフレームはふつうに描く
+    expect(b.drawn).toBeGreaterThanOrEqual(1);
+  });
+
   it('中の子が動いたら焼き直す（姿は自動で見る）', () => {
     const { plane, frame } = setup();
     plane.cache = true;

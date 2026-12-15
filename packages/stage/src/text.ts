@@ -35,6 +35,8 @@ export interface TextStyle {
   color?: string;
   /** 代わりのフォント（読み込みに失敗した場合も、これでは描かない。CSS の指定のためだけ） */
   fallback?: string;
+  /** 字の線を太らせる幅（設計空間の単位）。同じ色の線で字の輪郭をなぞる。細い書体を小さい画面で読みやすくする。既定 0 */
+  stroke?: number;
 }
 
 export interface TextBlockOptions {
@@ -515,6 +517,16 @@ export class TextBlock extends Node {
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     const ls = s.letterSpacing ?? 0;
+    const stroke = s.stroke ?? 0;
+    if (stroke > 0) {
+      ctx.strokeStyle = ctx.fillStyle;
+      ctx.lineWidth = stroke;
+      ctx.lineJoin = 'round';
+    }
+    const put = (t: string, x: number, y: number) => {
+      if (stroke > 0) ctx.strokeText(t, x, y);
+      ctx.fillText(t, x, y);
+    };
     m.lines.forEach((line, i) => {
       const align = s.align ?? 'left';
       const x0 =
@@ -525,12 +537,12 @@ export class TextBlock extends Node {
             : b.x;
       const y = b.y + m.lineHeight * (i + 0.5);
       if (ls === 0) {
-        ctx.fillText(line.text, x0, y);
+        put(line.text, x0, y);
         return;
       }
       let x = x0;
       for (const g of graphemes(line.text)) {
-        ctx.fillText(g, x, y);
+        put(g, x, y);
         x += ctx.measureText(g).width + ls;
       }
     });

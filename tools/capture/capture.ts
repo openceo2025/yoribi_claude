@@ -75,6 +75,7 @@ function parse() {
       query: { type: 'string' },
       port: { type: 'string', default: process.env['YORIBI_PORT'] ?? '5180' },
       ready: { type: 'boolean', default: false },
+      'ready-timeout': { type: 'string', default: '20000' },
       'cpu-throttle': { type: 'string' },
       frames: { type: 'string' },
       seconds: { type: 'string' },
@@ -122,6 +123,7 @@ function parse() {
     record: values.record === undefined ? 0 : Number(values.record),
     port,
     ready: values.ready,
+    readyTimeout: Number(values['ready-timeout']) || 20000,
     throttle,
     url: `http://localhost:${port}${route}${query}`,
   };
@@ -279,7 +281,7 @@ async function main() {
     });
     if (opts.ready) {
       await page.waitForFunction(() => document.documentElement.dataset['ready'] === '1', null, {
-        timeout: 20_000,
+        timeout: opts.readyTimeout,
       });
     }
     await page.waitForTimeout(opts.wait);
