@@ -92,6 +92,30 @@ function setup() {
 const square = (s: number) => paperPath([0, 0, s, 0, s, s, 0, s]);
 
 describe('node.cache（焼く）', () => {
+  it('コマごとの余白が画素予算を超えるときは実寸で焼く', () => {
+    const { r, plane, frame } = setup();
+    plane.cache = plane.cacheStepped = true;
+    plane.add(new Shape(square(100), flat({ fill: '#f00' })));
+    r.cacheLimits = { ...r.cacheLimits, maxPixels: 15_000 };
+    const first = frame();
+    expect(first.bakes).toBe(1);
+    expect(first.cachePixels).toBeLessThanOrEqual(15_000);
+    expect(frame().cacheHits).toBe(1);
+  });
+
+  it('姿勢が少し変わっても余白に収まるコマは同じ画像を使う', () => {
+    const { plane, frame } = setup();
+    plane.cache = plane.cacheStepped = true;
+    const part = plane.add(new Shape(square(100), flat({ fill: '#f00' })));
+    const first = frame();
+    const allocated = counts.canvases;
+    part.scaleX = 1.04;
+    const second = frame();
+    expect(second.bakes).toBe(1);
+    expect(second.cachePixels).toBe(first.cachePixels);
+    expect(counts.canvases).toBe(allocated);
+  });
+
   it('一度だけ焼き、平行移動だけなら焼き直さない', () => {
     const { plane, frame } = setup();
     plane.cache = true;

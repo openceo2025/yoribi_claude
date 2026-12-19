@@ -120,6 +120,9 @@ interface Region {
 
 interface CacheEntry {
   canvas: CanvasLike | null;
+  /** 画像のうち使っている大きさ（cacheStepped では、画像を一回り大きく作って使い回す） */
+  w: number;
+  h: number;
   pixels: number;
   /** 焼いたときのデバイス行列の線形部分と、画面の大きさ */
   lin: [number, number, number, number];
@@ -493,7 +496,9 @@ export class Canvas2DRenderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = alpha;
     ctx.globalCompositeOperation = mode ?? 'source-over';
-    ctx.drawImage(e.canvas as CanvasImageSource, e.ox + dx, e.oy + dy);
+    const img = e.canvas as CanvasImageSource & { width: number; height: number };
+    if (img.width === e.w && img.height === e.h) ctx.drawImage(img, e.ox + dx, e.oy + dy);
+    else ctx.drawImage(img, 0, 0, e.w, e.h, e.ox + dx, e.oy + dy, e.w, e.h);
     ctx.restore();
     return true;
   }
@@ -534,10 +539,19 @@ export class Canvas2DRenderer {
     if (w <= lim.maxSide && h <= lim.maxSide && w > 0 && h > 0) {
       if (this.cachePixels + w * h > lim.maxPixels) this.evictCaches(w * h);
       if (this.cachePixels + w * h <= lim.maxPixels) {
-        canvas =
-          old?.canvas && old.canvas.width === w && old.canvas.height === h
-            ? old.canvas
-            : makeCanvas(w, h);
+        // コマごとに焼くもの（人）は、姿勢で大きさが少しずつ変わる。毎回作り直さないよう、
+        // 一回り大きく（32 画素刻み）作り、収まるうちは同じ画像を使い回す
+        const slack = node.cacheStepped;
+        const oc = old?.canvas;
+        const reuse = slack
+          ? !!oc && oc.width >= w && oc.height >= h && oc.width * oc.height <= w * h * 2.5 + 8192
+          : !!oc && oc.width === w && oc.height === h;
+        const up = (v: number) => Math.min(lim.maxSide, Math.ceil(v / 32) * 32);
+        // 実寸が収まっても、余白込みの画像は予算を超えることがある。
+        const available = lim.maxPixels - this.cachePixels;
+        if (reuse && oc && oc.width * oc.height <= available) canvas = oc;
+        else if (slack && up(w) * up(h) <= available) canvas = makeCanvas(up(w), up(h));
+        else canvas = makeCanvas(w, h);
       }
     }
     if (canvas === null && old?.canvas === null) {
@@ -547,7 +561,9 @@ export class Canvas2DRenderer {
     }
     const entry: CacheEntry = {
       canvas,
-      pixels: canvas ? w * h : 0,
+      w,
+      h,
+      pixels: canvas ? canvas.width * canvas.height : 0,
       lin: [m[0], m[1], m[2], m[3]],
       dw: this.width,
       dh: this.height,

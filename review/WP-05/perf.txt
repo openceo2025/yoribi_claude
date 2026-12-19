@@ -1,0 +1,32 @@
+YORIBI WP-05 昼の一日　2026-12-15　CPU 4倍スロー　frameMs.p95（ms）　目標 33ms
+計測は 1 つずつ順番に実施（同時計測なし）。
+
+条件
+- Playwright 1.59.1 / 同梱 Chromium 1217（ヘッドレス）、390×844、DPR 2
+- ルート /lab/day1、--ready --cpu-throttle 4 --ready-timeout 150000 --wait 100 --port 5180（既存の dev サーバ）
+- クエリ preset=<名前>&page=<n>&bench=90&t=0（runLab の benchmark：20 フレーム予熱 + 90 フレーム、1/60 秒刻み、1 画素読み戻し）
+- 六席シミュレータは preset 指定のとき無効（状態は固定）。キャプション・名札・空枠は焼かずに毎フレーム描画、キャラは 8 コマ/秒で焼き直し。
+
+場面                                  mean    p50     p95     max     p95判定
+B01 置く前（朝・空枠3）               34.1    27.6    62.9   123.7    未達
+B01 足りた（朝・写真3・結果・のぞき） 37.5    30.3    68.8   104.8    未達
+B02 足りた（昼・写真1・結果）         30.2    23.7    65.2    96.4    未達
+B03 足りた（夕・写真3・結果・のぞく） 52.4    41.4    87.1   157.2    未達
+今日はここまで（日暮れ・六人座り）     26.6    21.4    52.5    80.9    未達
+
+抜粋（capture が出力した report の frameMs）
+perf-b01-empty : {"mean":34.1,"p50":27.6,"p95":62.9,"max":123.7}  draws {"drawn":21.3,"culled":0,"cacheHits":17,"bakes":98,"bakeReasons":{"first":0,"content":98,"region":0,"settle":0},"cachePixelsMax":10358804}
+perf-b01-enough: {"mean":37.47,"p50":30.3,"p95":68.8,"max":104.8}  draws {"drawn":30.1,"culled":0,"cacheHits":17,"bakes":98,"bakeReasons":{"first":0,"content":98,"region":0,"settle":0}}
+perf-b02-enough: {"mean":30.24,"p50":23.7,"p95":65.2,"max":96.4}   draws {"drawn":21.2,"culled":0,"cacheHits":17,"bakes":98,"bakeReasons":{"first":0,"content":98,"region":0,"settle":0}}
+perf-b03-enough: {"mean":52.39,"p50":41.4,"p95":87.1,"max":157.2}  draws {"drawn":31.1,"culled":0.3,"cacheHits":20,"bakes":98,"bakeReasons":{"first":0,"content":98,"region":0,"settle":0}}
+perf-today     : {"mean":26.58,"p50":21.4,"p95":52.5,"max":80.9}   draws {"drawn":10.7,"culled":0,"cacheHits":19,"bakes":98,"bakeReasons":{"first":0,"content":98,"region":0,"settle":0}}
+
+未達の理由の見立て（未検証）
+- 毎フレームの更新で 6 体のリグの play/setLayer と、空枠・写真・名札・添え文を焼かずに描いている。
+- 8 コマ/秒の焼き直し（bakes 98 / 90 フレーム、6 人 + 葉 + 波）が CPU 4 倍で重い。
+- WP-04 のキット（同じ条件で p95 135〜245ms）より短い場面もあるが、33ms は全場面で未達。
+
+未測定
+- めくりの途中の動き（progress を進め続ける状態）の bench は未測定（フリック途中の絵は画像 3 枚のみ）。
+- 写真選択の紙を開いた状態の bench は未測定。
+- 実機スマホ（CPU 4 倍相当の体感）は未測定。ヘッドレス Chromium の数値と実機の体感は分けて扱う。

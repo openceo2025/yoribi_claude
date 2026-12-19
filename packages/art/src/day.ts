@@ -83,8 +83,31 @@ interface SunValues {
 }
 
 export const PERSIST: Record<string, Interpolatable>[] = [
-  { sun: { x: 850, y: 640, r: 1, warm: 1 }, dawn: { a: 1 }, still: { k: 0 } },
-  { sun: { x: 900, y: 470, r: 0.82, warm: 0 }, dawn: { a: 0.15 }, still: { k: 0 } },
+  {
+    sun: { x: 850, y: 640, r: 1, warm: 1 },
+    dawn: { a: 1 },
+    still: { k: 0 },
+    dusk: { sky: 0, sea: 0 },
+  },
+  {
+    sun: { x: 900, y: 470, r: 0.82, warm: 0 },
+    dawn: { a: 0.15 },
+    still: { k: 0 },
+    dusk: { sky: 0, sea: 0 },
+  },
+  // WP-05 で足した「夕」と「日暮れ」。dusk は day1 が重ねる夕方の空の紙と海の色の紙の不透明度
+  {
+    sun: { x: 860, y: 730, r: 1.08, warm: 1 },
+    dawn: { a: 0.8 },
+    still: { k: 0 },
+    dusk: { sky: 0.92, sea: 0.5 },
+  },
+  {
+    sun: { x: 640, y: 790, r: 1.2, warm: 1 },
+    dawn: { a: 0.95 },
+    still: { k: 0 },
+    dusk: { sky: 1, sea: 0.78 },
+  },
 ];
 
 export function persistent(pager: Pager, seed: number) {

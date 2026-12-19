@@ -1,0 +1,79 @@
+.kit-index {
+  height: 100%;
+  overflow-y: auto;
+  background: #f7eedb;
+  color: #30241f;
+  font:
+    600 16px/1.65 'Klee One',
+    serif;
+}
+.kit-index article {
+  max-width: 660px;
+  padding: 30px 5% 56px;
+  margin: auto;
+}
+.kit-index small {
+  color: #924529;
+  letter-spacing: 0.14em;
+}
+.kit-index h1 {
+  margin: 0 0 22px;
+  font-size: clamp(30px, 6vw, 44px);
+  font-weight: inherit;
+}
+.kit-index a {
+  color: #205452;
+  text-underline-offset: 5px;
+}
+.kit-covers,
+.kit-index ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 5%;
+}
+.kit-covers a {
+  text-align: center;
+  font-size: clamp(16px, 4.5vw, 22px);
+}
+.kit-covers img {
+  width: 100%;
+  aspect-ratio: 4/5;
+  object-fit: cover;
+  object-position: 50% 99%;
+  margin-bottom: 6px;
+  display: block;
+  transform: rotate(-1.5deg);
+  box-shadow: 1px 3px 0 #dfd2b8;
+}
+.kit-covers a + a img {
+  transform: rotate(1.5deg);
+  object-position: 50% 30%;
+}
+.kit-index p {
+  margin: 18px 0 0;
+}
+.kit-index h2 {
+  margin: 26px 0 4px;
+  font-size: 19px;
+  color: #8a3f26;
+  font-weight: inherit;
+}
+.kit-index ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.kit-index li a {
+  display: block;
+  border-bottom: 1px dashed #bfb294;
+  padding: 10px 0;
+  text-decoration: none;
+}
+.kit-index a:hover {
+  color: #9b3b1d;
+  text-decoration: underline;
+}
+.kit-index footer {
+  margin-top: 28px;
+  font-size: 15px;
+}

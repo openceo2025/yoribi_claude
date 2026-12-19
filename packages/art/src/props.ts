@@ -139,6 +139,8 @@ export function palm(
   // 葉は 8 コマ/秒で揺れる：コマが変わるたびに束ごと 1 枚に焼く
   crownG.cache = true;
   crownG.cacheStepped = true;
+  // 焼くコマを人とずらす（人は 431ms ずつずらしてある。8 コマ/秒の 1 コマ 125ms の中で、空いている所へ）
+  crownG.timeOffset = 117;
   leaves.forEach(([a, L, droop], i) => {
     const leaf = crownG.add(
       shape(
@@ -179,6 +181,7 @@ export function waves(seed: number, line: [number, number, number?][]): Group {
   const g = new Group('waves');
   g.cache = true;
   g.cacheStepped = true;
+  g.timeOffset = 75;
   line.forEach(([x, y, rot], i) => {
     const w = shape(
       lumpy(150 + (i % 2) * 40, 14, seed + 100 + i, 0.05),

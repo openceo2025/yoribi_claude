@@ -1,0 +1,30 @@
+YORIBI WP-07 最初の漂着　2026-12-16　CPU 4倍スロー　frameMs.p95（ms）　目標 33ms
+計測は 1 つずつ順番に実施（同時計測なし）。
+
+条件
+- Playwright 1.59.1 / 同梱 Chromium 1217（ヘッドレス）、390×844、DPR 2
+- ルート /lab/arrival、--ready --cpu-throttle 4 --ready-timeout 150000 --wait 100 --port 5180（既存の dev サーバ）
+- クエリ demo=full&region=hide&t=<開始ms>&bench=90&freeze=1（runLab の benchmark：20 フレーム予熱 + 90 フレーム、1/60 秒刻み、1 画素読み戻し）
+- 浜の背景は createPlace('beach','morning')、海の覆いは焼いた紙 + 8 コマの波 + 流される白い紙。人物は白い紙のリグと色のリグを重ね、色は胸もとから広がるしみの円で切り抜いて描く（焼かない）。
+
+場面                                       mean    p50     p95     max     p95判定
+海（暗い海・8コマの波・流れる白い紙）      26.9    25.6    34.5    56.8    未達（目標まで1.5ms）
+色がしみる（reveal、2 リグ切り抜き）       40.5    40.9    51.0   102.7    未達
+名前の紙〜出身を隠す〜浜（t=6800 から1.5秒）31.6    29.4    37.9   129.1    未達
+浜（他五人・漂流中・自分、t=8300 から）    26.2    24.6    45.2    54.4    未達
+
+抜粋（capture が出力した report の frameMs / draws）
+perf-arr-sea          : {"mean":26.92,"p50":25.6,"p95":34.5,"max":56.8}  draws {"drawn":26.8,"culled":0.1,"cacheHits":11,"bakes":26,"bakeReasons":{"first":0,"content":26,"region":0,"settle":0}}
+perf-arr-reveal       : {"mean":40.5,"p50":40.9,"p95":51,"max":102.7}    draws {"drawn":37.3,"culled":0,"cacheHits":9,"bakes":26,"bakeReasons":{"first":0,"content":26,"region":0,"settle":0}}
+perf-arr-name-to-shore: {"mean":31.59,"p50":29.4,"p95":37.9,"max":129.1}  draws {"drawn":32.5,"culled":0,"cacheHits":9.8,"bakes":40,"bakeReasons":{"first":5,"content":35,"region":0,"settle":0}}
+perf-arr-shore        : {"mean":26.18,"p50":24.6,"p95":45.2,"max":54.4}   draws {"drawn":33.2,"culled":0,"cacheHits":14,"bakes":90,"bakeReasons":{"first":0,"content":90,"region":0,"settle":0}}
+
+未達の理由の見立て（未検証）
+- reveal は 2 つのリグ（白い紙と色のリグ、計 20 枚超の紙）を焼かずに毎フレーム描き、色の各紙を円で切り抜く。
+- shore は仲間 5 人（届いた席のみ）と自分のリグが 8 コマ/秒で焼き直される（bakes 90 / 90 フレーム）。
+
+未測定
+- 白い紙の人が倒れているだけの静止した strand（demo の自動タップと重なるため単独では計測していない）。
+- 名前の紙だけを開いた状態の単独 bench（測った名前〜浜の区間は 6800〜8300ms で名前→出身→浜の切り替えを含む）。
+- 「1日目へ」から 05 の B01 へ切り替えたあとの bench（05 側の perf.txt を参照）。
+- 実機スマホの体感。数値はヘッドレス Chromium のもの。

@@ -36,7 +36,7 @@ export const SPOTS: Record<PlaceKind, readonly Spot[]> = {
   beach: [
     { x: 300, y: 1560, s: 1.15 },
     { x: 640, y: 1480, s: 1.05 },
-    { x: 900, y: 1600, s: 1.2 },
+    { x: 900, y: 1450, s: 1.2 },
     { x: 220, y: 1930, s: 1.6 },
     { x: 560, y: 1990, s: 1.7 },
     { x: 880, y: 1960, s: 1.65 },
@@ -44,7 +44,7 @@ export const SPOTS: Record<PlaceKind, readonly Spot[]> = {
   spring: [
     { x: 260, y: 1450, s: 1.05 },
     { x: 860, y: 1460, s: 1.05 },
-    { x: 560, y: 1640, s: 1.25 },
+    { x: 560, y: 1460, s: 1.25 },
     { x: 200, y: 1940, s: 1.6 },
     { x: 560, y: 2010, s: 1.7 },
     { x: 900, y: 1950, s: 1.62 },
@@ -52,7 +52,7 @@ export const SPOTS: Record<PlaceKind, readonly Spot[]> = {
   grove: [
     { x: 300, y: 1500, s: 1.1 },
     { x: 760, y: 1480, s: 1.05 },
-    { x: 520, y: 1640, s: 1.25 },
+    { x: 520, y: 1390, s: 1.25 },
     { x: 220, y: 1960, s: 1.62 },
     { x: 560, y: 2010, s: 1.7 },
     { x: 890, y: 1950, s: 1.62 },
@@ -350,9 +350,9 @@ function spring(seed: number, pre: string): Plane[] {
   front.add(rock(seed + 81, 150, STONE.wall)).set({ x: 1110, y: 2190, rotation: -0.2 });
   (
     [
-      [-40, 2010, -52, 520, STONE.mossDark],
+      [-40, 2070, -52, 340, STONE.mossDark],
       [40, 2120, -24, 420, DAY.leaf],
-      [1120, 2040, -128, 460, STONE.moss],
+      [1120, 2090, -128, 340, STONE.moss],
     ] as [number, number, number, number, string][]
   ).forEach(([x, y, a, L, c], i) =>
     front
@@ -569,9 +569,9 @@ function grove(seed: number, pre: string): Plane[] {
   front.cache = true;
   (
     [
-      [-70, 2100, -60, 640, DAY.leaf],
+      [-70, 2100, -60, 380, DAY.leaf],
       [-40, 2220, -22, 480, GROVE.bushDark],
-      [1150, 2080, -122, 560, GROVE.bush],
+      [1150, 2080, -122, 360, GROVE.bush],
       [1180, 2220, -150, 420, DAY.leaf],
     ] as [number, number, number, number, string][]
   ).forEach(([x, y, a, L, c], i) =>

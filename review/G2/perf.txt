@@ -1,0 +1,8 @@
+2026-12-15 23:42 JST　ヒナタ　G2 部分計測
+node review/G2/check-shell.mjs --bench
+Playwright Chromium headless 390×844 DPR1 / CDP CPU 4倍
+WP-05 Day1Stage、絵巻 B02、progress=1、仲間1件、本人未投稿、sim=false
+仮の漂着・夜。火の描画なし。開始前に他の chrome-headless-shell なし。
+stage benchmark 予熱20 + 計測60フレーム、frameMs
+mean 27.09 / p50 21.3 / p95 73.1 / max 78.8 ms
+目標 p95 33ms 以下に未達。統合版の各画面と実機は未測定。

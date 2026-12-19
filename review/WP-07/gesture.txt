@@ -1,0 +1,23 @@
+[hide] initial "sea"
+[hide] strand reached "strand"
+[hide] touch -> reveal
+[hide] name panel input count 1
+[hide] typed 15 -> length 12
+[hide] region panel input count 1
+[hide] shore profile {"name":"しお","hidden":true,"publicRegion":null}
+[hide] seats [{"id":"seat-0","name":"Amara","self":false,"publicRegion":null},{"id":"seat-1","name":"ルカ","self":false,"publicRegion":null},{"id":"seat-2","name":"しお","self":true,"publicRegion":null},{"id":"seat-3","name":"Mateo","self":false,"publicRegion":null},{"id":"seat-4","name":"ソヨン","self":false,"publicRegion":null},{"id":"seat-5","name":"Noor","self":false,"publicRegion":null}]
+[hide] self has look & self flag {"selfFlag":true,"lookSelf":true,"skin":"#dfa27a"}
+[hide] reload phase shore same look true name しお publicRegion null lookSelf true
+hide seats JSON has no 北海道: true
+[show] initial "sea"
+[show] strand reached "strand"
+[show] touch -> reveal
+[show] name panel input count 1
+[show] typed 15 -> length 12
+[show] shore profile {"name":"しお","hidden":false,"publicRegion":"北海道"}
+[show] seats [{"id":"seat-0","name":"Amara","self":false,"publicRegion":null},{"id":"seat-1","name":"ルカ","self":false,"publicRegion":null},{"id":"seat-2","name":"しお","self":true,"publicRegion":"北海道"},{"id":"seat-3","name":"Mateo","self":false,"publicRegion":null},{"id":"seat-4","name":"ソヨン","self":false,"publicRegion":null},{"id":"seat-5","name":"Noor","self":false,"publicRegion":null}]
+[show] self has look & self flag {"selfFlag":true,"lookSelf":true,"skin":"#dfa27a"}
+[show] reload phase shore same look true name しお publicRegion 北海道 lookSelf true
+handoff to day1 {"hasDay1":true,"state":{"progress":0,"target":0,"canAdvance":[false,false,false,false],"ui":{"open":false,"caption":"","count":0,"max":40,"captionRect":null},"sim":0}}
+day1 today beats opened [["B01",true,0],["B02",false,0],["B03",false,0]]
+errors []

@@ -60,9 +60,9 @@ function label(text: string, seed: number, self = false): Group {
 
 // ---------------------------------------------------------------------------
 
-/** 姿の一覧：seed から決まる 20 人（島ごとの六人の作り方で、4 つの島ぶん）と、G1 の六人 */
+/** 姿の一覧：4 つの島から各 5 人。G1 の六人は別紙の cast に載せる。 */
 export function buildAvatarSheet(stage: Stage, seed: number): string[] {
-  const texts: string[] = ['姿の一覧', '姿は、流れ着いたとき一度だけ決まる'];
+  const texts: string[] = ['姿の一覧', '姿は漂着のときに決まる'];
   sheetBack(stage, seed, texts[0] as string, texts[1] as string);
   const figs = stage.scene.add(new Plane('sheet-figs', { depth: 0.5 }));
   const labels = stage.scene.add(new Plane('sheet-labels', { depth: 0.7 }));
@@ -92,7 +92,7 @@ export function buildAvatarSheet(stage: Stage, seed: number): string[] {
 
 /** ポーズ表：24 のポーズを、六人に順に割り当てて並べる */
 export function buildPoseSheet(stage: Stage, seed: number): string[] {
-  const texts: string[] = ['ポーズ表', '六人の誰にも同じポーズが使える'];
+  const texts: string[] = ['ポーズ表', '六人みんなの動き'];
   sheetBack(stage, seed, texts[0] as string, texts[1] as string);
   const figs = stage.scene.add(new Plane('sheet-figs', { depth: 0.5 }));
   const labels = stage.scene.add(new Plane('sheet-labels', { depth: 0.7 }));
@@ -183,10 +183,9 @@ export function buildPropSheet(stage: Stage, seed: number, photos: DayPhotos): s
   const pg2 = new Group('palm');
   pg2.add(p.trunk);
   pg2.add(p.crown);
-  pg2.set({ scaleX: 0.9, scaleY: 0.9 });
-  put(pg2, '椰子', 270, 2000, 2060, moving);
+  put(pg2, '椰子', 210, 2000, 2060, moving, 0.85);
   const bd = band('語りの帯', '文字は紙に書いて、絵の中に置く', seed + 50, 0, 0, 0.02);
-  bd.set({ scaleX: 0.62, scaleY: 0.62 });
+  bd.set({ scaleX: 0.56, scaleY: 0.56 });
   items.add(bd).set({ x: 720, y: 1820 });
   texts.push('語りの帯', '文字は紙に書いて、絵の中に置く', '要求の札', 'ひとことの紙');
   return texts;

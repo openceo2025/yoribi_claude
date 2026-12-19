@@ -1,0 +1,21 @@
+initial {"progress":0,"target":0,"canAdvance":[false,false,false,false],"ui":{"open":false,"caption":"","count":0,"max":40,"captionRect":null},"sim":0}
+after sim simPosts 2 B01 2 canAdv [false,false,false,false]
+flick blocked progress 0
+picker open true input 1
+typed 45 -> length 40
+ui count 2
+after self post: B01 count 3 canAdv [true,false,false,false] posts [["seat-0",0,"天井"],["seat-1",1,"窓"],["seat-2",0,"画面"]]
+after swipe to B02 progress 1 target 1
+B02 posts on arrival [["seat-0",0,"鍵"]]
+B02 picker open (filled or empty) true
+B02 after self post [["seat-0",0,"鍵"],["seat-2",3,"鍵"]] canAdv [true,true,false,false]
+after swipe to B03 progress 2 target 2
+B03 posts after wait [["seat-0",0,"ライター"],["seat-1",1,"爪切り"]] canAdv [true,true,false,false]
+B03 later-post picker true
+B03 after self later post [["seat-0",0,"ライター"],["seat-1",1,"爪切り"],["seat-2",2,"ペン"]] canAdv [true,true,true,false]
+after swipe to today progress 3 target 3
+snap ended true
+after extra swipe progress 3
+back down to B03 progress 2 target 2
+back down to B02 progress 1 target 1
+errors []

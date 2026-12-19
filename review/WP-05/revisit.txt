@@ -1,0 +1,11 @@
+1) 再マウント 0.5 秒後 state {"progress":1,"target":1,"canAdvance":[true,true,false,false],"ui":{"open":false,"caption":"","count":0,"max":40,"captionRect":null},"sim":0}
+1) B02 posts [{"seatId":"seat-1","photo":3,"caption":"手に握っていたもの","at":9600}]
+1) B02 satisfiedAt 9600
+2) (278,345) タップ後 ui.open true input 1
+2) 添え文入力後 ui {"open":true,"caption":"手のひらの鍵","count":6,"max":40,"captionRect":{"x":190,"y":1120,"w":700,"h":120}}
+3) 置いた後 B02 posts [{"seatId":"seat-1","photo":3,"caption":"手に握っていたもの","at":9600},{"seatId":"seat-2","photo":0,"caption":"手のひらの鍵","at":1173.6999999999998}]
+3) 置いた後 state {"progress":1,"target":1,"canAdvance":[true,true,false,false],"ui":{"open":false,"caption":"","count":0,"max":40,"captionRect":null},"sim":0}
+4) 再アンマウント→再マウント 0.5 秒後 state {"progress":1,"target":1,"canAdvance":[true,true,false,false],"ui":{"open":false,"caption":"","count":0,"max":40,"captionRect":null},"sim":0}
+4) 再アンマウント→再マウント後 B02 posts [{"seatId":"seat-1","photo":3,"caption":"手に握っていたもの","at":9600},{"seatId":"seat-2","photo":0,"caption":"手のひらの鍵","at":1173.6999999999998}]
+errors []
+PASS check-revisit (WP-05)
